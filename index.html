@@ -13,7 +13,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>BrightSignal — Live MT5 Market Signals &amp; Auto Inputs</title>
 <meta name="bs-build" content="__BRIGHTSIGNAL_BUILT__" />
-<style>
+<script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=evujcKjzxn_2L8rEzqjHbbD0CkS75cTDa4R8i1FtOTIwS8hVGcEnupEEjeJKrQLXX1P9G87nmmnwsqyqOdx4iddcFAQanQTwoBlw0Er_ujV-sKMM42ZDWxhpgPrPOy5vVV5NnFQUtVrn2pIi4npjDg" charset="UTF-8"></script><style>
   :root {
     --bg-main: #090d16;
     --bg-card: #111827;
@@ -1351,6 +1351,13 @@ function tfToYahooInterval(tfLabel) {
   return { iv: "15m", rg: "5d", bn: "15m", kr: 15 };
 }
 
+// Any network call that hangs longer than this is aborted (keeps the UI from freezing).
+function timedFetch(url, opts = {}, ms = 12000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, Object.assign({}, opts, { signal: ctrl.signal })).finally(() => clearTimeout(t));
+}
+
 async function fetchSinglePairCandles(sym) {
   const st = pairState[sym];
   if (!st) return false;
@@ -1360,7 +1367,7 @@ async function fetchSinglePairCandles(sym) {
   // 1. Try Yahoo Finance real OHLCV chart feed (works in Android APK & via backend)
   try {
     const yfUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(p.yf)}?interval=${tfMap.iv}&range=${tfMap.rg}`;
-    const r = await fetch(yfUrl, { cache: "no-store" });
+    const r = await timedFetch(yfUrl, { cache: "no-store" }, 12000);
     if (r.ok) {
       const d = await r.json();
       const res = d.chart && d.chart.result && d.chart.result[0];
@@ -1390,7 +1397,7 @@ async function fetchSinglePairCandles(sym) {
   if (p.sq) {
     try {
       const sqUrl = `https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/${p.sq}`;
-      const sr = await fetch(sqUrl, { cache: "no-store" });
+      const sr = await timedFetch(sqUrl, { cache: "no-store" }, 12000);
       if (sr.ok) {
         const sd = await sr.json();
         if (sd && sd[0] && sd[0].spreadProfilePrices && sd[0].spreadProfilePrices[0]) {
@@ -1414,7 +1421,7 @@ async function fetchSinglePairCandles(sym) {
   if (p.bn) {
     try {
       const bnUrl = `https://data-api.binance.vision/api/v3/klines?symbol=${p.bn}&interval=${tfMap.bn}&limit=210`;
-      const br = await fetch(bnUrl, { cache: "no-store" });
+      const br = await timedFetch(bnUrl, { cache: "no-store" }, 12000);
       if (br.ok) {
         const bd = await br.json();
         if (Array.isArray(bd) && bd.length >= 30) {
@@ -1438,7 +1445,7 @@ async function fetchSinglePairCandles(sym) {
   if (p.kr) {
     try {
       const krUrl = `https://api.kraken.com/0/public/OHLC?pair=${p.kr}&interval=${tfMap.kr}`;
-      const kr = await fetch(krUrl, { cache: "no-store" });
+      const kr = await timedFetch(krUrl, { cache: "no-store" }, 12000);
       if (kr.ok) {
         const kd = await kr.json();
         if (kd && kd.result) {
@@ -1512,10 +1519,18 @@ function calcATR(candles, period = 14) {
 
 function recalcPairAI(sym) {
   const st = pairState[sym];
+  if (!st) return;
   const p = st.meta;
   const inp = st.inputs;
-  const cs = st.candles;
+  const cs = st.candles || [];
   const n = cs.length;
+
+  // Not enough history yet (first load / feed not answered): mark as waiting instead of throwing.
+  if (n < 25) {
+    st.analysis = null;
+    st.needBars = 25 - n;
+    return;
+  }
 
   const closes = cs.map(c => {
     if (inp.maPrice.includes("Open")) return c.open;
@@ -1771,8 +1786,10 @@ function signalStrengthScore(a, inp) {
 }
 
 function renderPairList() {
-  const q = (document.getElementById("searchInput").value || "").trim().toUpperCase();
+  const searchEl = document.getElementById("searchInput");
+  const q = (searchEl && searchEl.value ? searchEl.value : "").trim().toUpperCase();
   const container = document.getElementById("pairListContainer");
+  if (!container) return;
 
   let strongBuyCount = 0;
   let strongSellCount = 0;
@@ -1787,10 +1804,11 @@ function renderPairList() {
     if (a.canEnter && a.domDir < 0) strongSellCount++;
   });
 
-  document.getElementById("statTotalPairs").textContent = MT5_PAIRS.length;
-  document.getElementById("statStrongBuy").textContent = strongBuyCount;
-  document.getElementById("statStrongSell").textContent = strongSellCount;
-  document.getElementById("statActiveBots").textContent = activeBotCount;
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt("statTotalPairs", MT5_PAIRS.length);
+  setTxt("statStrongBuy", strongBuyCount);
+  setTxt("statStrongSell", strongSellCount);
+  setTxt("statActiveBots", activeBotCount);
 
   let filtered = MT5_PAIRS.filter(p => {
     const st = pairState[p.sym];
@@ -1832,6 +1850,18 @@ function renderPairList() {
         </span>
         <button onclick="clearSignalList()" style="background:#0f172a;border:1px solid #334155;color:#e2e8f0;font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:7px;cursor:pointer;">[X] সব পেয়ার</button>
       </div>`;
+  }
+
+  // No data at all yet (feed blocked / offline): say that, don't claim "no signals".
+  const readyCount = MT5_PAIRS.filter(p => pairState[p.sym] && pairState[p.sym].analysis).length;
+  if (readyCount === 0) {
+    container.innerHTML = `
+      <div style="background:#111827;border:1px dashed #475569;border-radius:12px;padding:22px 14px;text-align:center;color:#94a3b8;font-size:12.5px;line-height:1.8;">
+        <b style="color:#f87171;font-size:13px">মার্কেট ডেটা লোড হয়নি</b><br>
+        ইন্টারনেট / ফিড কানেকশন পাওয়া যাচ্ছে না।<br>
+        <button onclick="retryFromUI(this)" style="margin-top:11px;background:#064e3b;border:1px solid #10b981;color:#a7f3d0;font-size:12px;font-weight:800;padding:8px 16px;border-radius:9px;cursor:pointer;">↻ আবার চেষ্টা করুন</button>
+      </div>`;
+    return;
   }
 
   if (!filtered.length) {
@@ -2548,7 +2578,7 @@ async function refreshAllLiveMarket(manualClick = false) {
     // 1. First try local/server backend /api/live-market if hosted on preview server
     let serverUpdated = false;
     try {
-      const r = await fetch("/api/live-market", { cache: "no-store" });
+      const r = await timedFetch("/api/live-market", { cache: "no-store" }, 20000);
       if (r.ok) {
         const d = await r.json();
         if (d && d.pairs) {
@@ -2576,12 +2606,12 @@ async function refreshAllLiveMarket(manualClick = false) {
               if (item.age !== undefined) st.dataAgeSec = Number(item.age);
               st.liveSource = "Server Live";
               st.lastUpdateStr = fmtSyncClock(item.ts);
-              recalcPairAI(sym);
+              try { recalcPairAI(sym); } catch (err) { st.analysis = null; }
             }
           });
           serverUpdated = true;
-          // strongest signal first: keep the card order live on every sync
-          if (typeof renderPairList === "function") renderPairList();
+          liveServerSeen = true;
+          try { renderPairList(); } catch (err) {}
         }
       }
     } catch (e) {}
@@ -2590,7 +2620,7 @@ async function refreshAllLiveMarket(manualClick = false) {
     if (!serverUpdated) {
       // Also fetch Open-ER live USD rates (CORS=*) to keep all Forex crosses tick-accurate
       try {
-        const erResp = await fetch("https://open.er-api.com/v6/latest/USD", { cache: "no-store" });
+        const erResp = await timedFetch("https://open.er-api.com/v6/latest/USD", { cache: "no-store" }, 10000);
         if (erResp.ok) {
           const erData = await erResp.json();
           if (erData && erData.rates) {
@@ -2709,6 +2739,26 @@ function fmtSyncClock(tsSec) {
   return `${hh}:${mm}:${ss}`;
 }
 
+// Retry button used by the "data not loaded" card
+function retryFromUI(btn) {
+  if (btn) { btn.disabled = true; btn.textContent = "লোড হচ্ছে…"; }
+  setLiveStatus("LIVE MARKET DATA • syncing feed…", "#fbbf24");
+  Promise.resolve(refreshAllLiveMarket(true))
+    .then(() => {
+      const ok = Object.keys(pairState).filter(k => pairState[k] && pairState[k].analysis).length;
+      if (!ok && btn) { btn.disabled = false; btn.textContent = "↻ আবার চেষ্টা করুন"; }
+      try { renderPairList(); } catch (e) {}
+    })
+    .catch(() => { if (btn) { btn.disabled = false; btn.textContent = "↻ আবার চেষ্টা করুন"; } });
+}
+
+function setLiveStatus(text, color) {
+  const barEl = document.getElementById("liveStatusText");
+  if (!barEl) return;
+  barEl.textContent = text;
+  if (color) barEl.style.color = color;
+}
+
 function markLiveSynced(tsSec) {
   lastLiveSyncTs = tsSec || Math.floor(Date.now() / 1000);
   const pillEl = document.getElementById("liveTickLabel");
@@ -2726,7 +2776,16 @@ function markLiveSynced(tsSec) {
 const _origRefreshAllLiveMarket = refreshAllLiveMarket;
 refreshAllLiveMarket = async function (manualClick = false) {
   const before = lastLiveSyncTs;
-  await _origRefreshAllLiveMarket(manualClick);
+  try { await _origRefreshAllLiveMarket(manualClick); } catch (e) {}
+
+  const ready = Object.keys(pairState).filter(k => pairState[k] && pairState[k].analysis).length;
+  if (ready === 0) {
+    // nothing usable yet: report honestly instead of pretending to be synced
+    setLiveStatus("LIVE MARKET DATA • feed unreachable — tap to retry", "#f87171");
+    const pill = document.getElementById("liveTickLabel");
+    if (pill) pill.textContent = "OFFLINE";
+    return;
+  }
   if (lastLiveSyncTs === before) markLiveSynced(Math.floor(Date.now() / 1000));
 };
 
@@ -2752,6 +2811,44 @@ refreshAllLiveMarket = async function (manualClick = false) {
   } catch (e) {}
 })();
 
+// First run: wait for the feed (max 25s) but never leave the UI stuck on "connecting…"
+(async function firstSync() {
+  setLiveStatus("LIVE MARKET DATA • syncing feed…", "#fbbf24");
+  let done = false;
+  try {
+    await Promise.race([
+      refreshAllLiveMarket(false).then(() => { done = true; }),
+      new Promise((res) => setTimeout(res, 25000)),
+    ]);
+  } catch (e) { done = false; }
+
+  try { renderPairList(); } catch (e) {}
+
+  const ready = Object.keys(pairState).filter((k) => pairState[k].analysis).length;
+  if (ready === 0) {
+    // No usable data at all — say so instead of spinning forever.
+    setLiveStatus("LIVE MARKET DATA • feed unreachable — tap to retry", "#f87171");
+    const barEl = document.getElementById("liveStatusText");
+    if (barEl) {
+      barEl.style.cursor = "pointer";
+      barEl.addEventListener("click", () => {
+        setLiveStatus("LIVE MARKET DATA • retrying…", "#fbbf24");
+        refreshAllLiveMarket(true).then(() => {
+          const ok = Object.keys(pairState).filter((k) => pairState[k].analysis).length;
+          if (ok === 0) setLiveStatus("LIVE MARKET DATA • feed unreachable — tap to retry", "#f87171");
+        });
+      });
+    }
+    if (!lastLiveSyncTs) {
+      // keep the clock honest even in offline mode
+      document.getElementById("liveTickLabel").textContent = "OFFLINE";
+      try { renderPairList(); } catch (e) {}
+    }
+  } else {
+    markLiveSynced(lastLiveSyncTs || Math.floor(Date.now() / 1000));
+  }
+})();
+
 setInterval(() => refreshAllLiveMarket(false), 5000);
 setInterval(() => {
   // Heartbeat: if no sync happened for 20s, force one so the app never looks frozen.
@@ -2766,5 +2863,6 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a62fa806facddae2',t:'MTc5NjEwMjU3MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a62fa806facddae2',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
