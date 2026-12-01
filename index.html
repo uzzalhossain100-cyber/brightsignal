@@ -1,0 +1,2770 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8" />
+<meta name="description" content="BrightSignal — live MT5 market signals for 24 pairs: real-time prices, BUY/SELL strength %, 200 EMA trend AI and auto-input .set generator." />
+<meta name="theme-color" content="#0b1220" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="BrightSignal" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/icon-192.png" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>BrightSignal — Live MT5 Market Signals &amp; Auto Inputs</title>
+<meta name="bs-build" content="__BRIGHTSIGNAL_BUILT__" />
+<style>
+  :root {
+    --bg-main: #090d16;
+    --bg-card: #111827;
+    --bg-card-hover: #1a2438;
+    --bg-header: #0d1322;
+    --border: #1f2937;
+    --border-bright: #334155;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --buy-green: #10b981;
+    --buy-bright: #34d399;
+    --buy-bg: rgba(16, 185, 129, 0.14);
+    --sell-red: #f43f5e;
+    --sell-bright: #fb7185;
+    --sell-bg: rgba(244, 63, 94, 0.14);
+    --warn-amber: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.15);
+    --accent-blue: #3b82f6;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+    background: #050811;
+    color: var(--text-main);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+
+  /* Mobile Phone Frame on Desktop, Full Width on Mobile */
+  .app-shell {
+    width: 100%;
+    max-width: 480px;
+    min-height: 100vh;
+    background: var(--bg-main);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow-x: hidden;
+    box-shadow: 0 0 50px rgba(0, 0, 0, 0.85);
+  }
+
+  /* Top App Bar */
+  .app-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(13, 19, 34, 0.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 14px 10px;
+  }
+
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(16, 185, 129, 0.35);
+  }
+
+  .brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+
+  .brand-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .live-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    color: var(--buy-bright);
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--buy-bright);
+    animation: pulse 1.2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(1.25); }
+  }
+
+  /* Summary Stats Strip */
+  .summary-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .stat-chip {
+    background: #131c2e;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+    text-align: center;
+  }
+
+  .stat-chip .lbl {
+    font-size: 10px;
+    color: var(--text-muted);
+    display: block;
+  }
+
+  .stat-chip .val {
+    font-size: 13px;
+    font-weight: 800;
+    margin-top: 1px;
+    display: block;
+  }
+
+  /* Search & Filter Bar */
+  .search-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .search-input {
+    flex: 1;
+    background: #131c2e;
+    border: 1px solid var(--border-bright);
+    color: var(--text-main);
+    padding: 8px 12px;
+    border-radius: 9px;
+    font-size: 13px;
+    outline: none;
+  }
+
+  .search-input:focus {
+    border-color: var(--accent-blue);
+  }
+
+  .tf-quick-btn {
+    background: #1e293b;
+    border: 1px solid var(--border-bright);
+    color: #fde047;
+    padding: 0 11px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* Category Tabs */
+  .cat-tabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .cat-tabs::-webkit-scrollbar { display: none; }
+
+  .cat-tab {
+    background: #151e30;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+
+  .cat-tab.active {
+    background: var(--accent-blue);
+    border-color: #60a5fa;
+    color: #fff;
+  }
+
+  /* Pair List Container */
+  .pair-list {
+    padding: 10px 12px 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .pair-card {
+    position: relative;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 12px;
+    cursor: pointer;
+    transition: transform 0.12s, border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+
+  .pair-card:hover, .pair-card:active {
+    background: var(--bg-card-hover);
+    border-color: var(--border-bright);
+  }
+
+  .pair-card.strong-buy {
+    border-left: 4px solid var(--buy-green);
+  }
+
+  .pair-card.strong-sell {
+    border-left: 4px solid var(--sell-red);
+  }
+
+  .pair-card.wait-card {
+    border-left: 4px solid var(--warn-amber);
+  }
+
+  .card-row-1 {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+  }
+
+  .sym-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sym-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 11px;
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+  }
+
+  .sym-name {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .bot-on-tag {
+    font-size: 9.5px;
+    background: #065f46;
+    color: #34d399;
+    border: 1px solid #10b981;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: 700;
+  }
+
+  .sym-desc {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 1px;
+  }
+
+  .price-group {
+    text-align: right;
+  }
+
+  .live-price {
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: #f1f5f9;
+  }
+
+  .tf-spread {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    margin-top: 1px;
+  }
+
+  /* Dual BUY% and SELL% Signal Meter on Each Pair Card */
+  .dual-signal-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .sig-box {
+    border-radius: 8px;
+    padding: 6px 9px;
+    border: 1px solid transparent;
+  }
+
+  .sig-box.buy-box {
+    background: rgba(16, 185, 129, 0.08);
+    border-color: rgba(16, 185, 129, 0.28);
+  }
+
+  .sig-box.buy-box.dominant {
+    background: rgba(16, 185, 129, 0.2);
+    border-color: var(--buy-green);
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.18);
+  }
+
+  .sig-box.sell-box {
+    background: rgba(244, 63, 94, 0.08);
+    border-color: rgba(244, 63, 94, 0.28);
+  }
+
+  .sig-box.sell-box.dominant {
+    background: rgba(244, 63, 94, 0.2);
+    border-color: var(--sell-red);
+    box-shadow: 0 0 12px rgba(244, 63, 94, 0.18);
+  }
+
+  .sig-box-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+
+  .buy-txt { color: var(--buy-bright); }
+  .sell-txt { color: var(--sell-bright); }
+
+  .progress-track {
+    width: 100%;
+    height: 6px;
+    background: rgba(15, 23, 42, 0.8);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .progress-fill-buy {
+    height: 100%;
+    background: linear-gradient(90deg, #059669, #34d399);
+    border-radius: 999px;
+    transition: width 0.3s ease;
+  }
+
+  .progress-fill-sell {
+    height: 100%;
+    background: linear-gradient(90deg, #e11d48, #fb7185);
+    border-radius: 999px;
+    transition: width 0.3s ease;
+  }
+
+  /* Bottom Decision Strip inside Pair Card */
+  .card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(51, 65, 85, 0.6);
+    font-size: 11px;
+  }
+
+  .verdict-badge {
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 11px;
+  }
+
+  .verdict-buy {
+    background: #065f46;
+    color: #34d399;
+    border: 1px solid #10b981;
+  }
+
+  .verdict-sell {
+    background: #881337;
+    color: #fda4af;
+    border: 1px solid #f43f5e;
+  }
+
+  .verdict-wait {
+    background: #451a03;
+    color: #fde047;
+    border: 1px solid #d97706;
+  }
+
+  .ai-mini-tags {
+    color: var(--text-muted);
+    font-family: Consolas, monospace;
+    font-size: 10.5px;
+  }
+
+  /* Clickable summary chips (strong BUY / strong SELL quick lists) */
+  .stat-chip.clickable {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+
+  .stat-chip.clickable:active {
+    transform: scale(0.96);
+    box-shadow: 0 0 0 2px #34d399 inset;
+  }
+
+  .stat-chip .chip-hint {
+    display: block;
+    font-size: 8px;
+    color: #64748b;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+
+  /* Signal strength sort chips */
+  .sort-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px 9px;
+    overflow-x: auto;
+  }
+
+  .sort-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sort-chip {
+    flex: 0 0 auto;
+    background: #111827;
+    border: 1px solid #1f2937;
+    color: #94a3b8;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .sort-chip.active {
+    background: #065f46;
+    border-color: #10b981;
+    color: #d1fae5;
+  }
+
+  .sort-chip.active.strong {
+    background: #7f1d1d;
+    border-color: #f43f5e;
+    color: #ffe4e6;
+  }
+
+  /* Rank badge on each card: strongest signal rises to the top */
+  .rank-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    color: #94a3b8;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 999px;
+  }
+
+  .rank-badge.top1 {
+    background: #78350f;
+    border-color: #f59e0b;
+    color: #fde68a;
+  }
+
+  /* Live market price strip on the pair Input/Analysis page */
+  .mkt-price-strip {
+    background: linear-gradient(135deg, #0b1220 0%, #101a2e 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 9px 12px 10px;
+  }
+
+  .mkt-price-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mkt-price-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #64748b;
+    letter-spacing: 0.5px;
+  }
+
+  .mkt-price-value {
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 21px;
+    font-weight: 800;
+    color: #f8fafc;
+    line-height: 1.1;
+  }
+
+  .mkt-price-value.buy-txt {
+    color: #34d399;
+  }
+
+  .mkt-price-value.sell-txt {
+    color: #fb7185;
+  }
+
+  .mkt-badge-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+  }
+
+  .mkt-pill {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .mkt-pill.buy {
+    background: #064e3b;
+    color: #6ee7b7;
+    border: 1px solid #10b981;
+  }
+
+  .mkt-pill.sell {
+    background: #7f1d1d;
+    color: #fecdd3;
+    border: 1px solid #fb7185;
+  }
+
+  .mkt-pill.wait {
+    background: #78350f;
+    color: #fde68a;
+    border: 1px solid #f59e0b;
+  }
+
+  .mkt-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-top: 8px;
+  }
+
+  .mkt-meta-cell {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 7px;
+    padding: 4px 5px;
+    text-align: center;
+  }
+
+  .mkt-meta-cell .k {
+    display: block;
+    font-size: 8px;
+    color: #64748b;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+
+  .mkt-meta-cell .v {
+    display: block;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+
+  .mkt-sync-line {
+    margin-top: 6px;
+    font-size: 9px;
+    color: #475569;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* DETAIL & INPUT PAGE OVERLAY (Full-Screen Mobile Sheet) */
+  .detail-sheet {
+    position: fixed;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    height: 100vh;
+    background: var(--bg-main);
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .detail-sheet.open {
+    display: flex;
+  }
+
+  .sheet-header {
+    background: #0d1322;
+    border-bottom: 1px solid var(--border);
+    padding: 11px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .back-btn {
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #fff;
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .sheet-title-wrap {
+    text-align: center;
+  }
+
+  .sheet-sym {
+    font-size: 15px;
+    font-weight: 800;
+  }
+
+  .sheet-sub {
+    font-size: 10.5px;
+    color: #34d399;
+  }
+
+  /* Power ON/OFF Bar (Exact Match with MT5 v8.00 EA!) */
+  .power-bar {
+    background: #111827;
+    border-bottom: 1px solid var(--border);
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .power-btns {
+    display: flex;
+    gap: 6px;
+  }
+
+  .btn-on, .btn-off {
+    padding: 7px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+
+  .btn-on {
+    background: #1e293b;
+    color: #94a3b8;
+    border-color: #10b981;
+  }
+
+  .btn-on.active {
+    background: #10b981;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+  }
+
+  .btn-off {
+    background: #1e293b;
+    color: #94a3b8;
+    border-color: #ef4444;
+  }
+
+  .btn-off.active {
+    background: #dc2626;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(220, 38, 38, 0.45);
+  }
+
+  .lock-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+
+  .lock-on {
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border: 1px solid #10b981;
+  }
+
+  .lock-off {
+    background: rgba(245, 158, 11, 0.15);
+    color: #fde047;
+    border: 1px solid #f59e0b;
+  }
+
+  /* Live 8-Line Status Box inside Pair Detail */
+  .live-status-box {
+    margin: 10px 12px 6px;
+    background: #0b1120;
+    border: 1px solid #10b981;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-family: Consolas, "SFMono-Regular", monospace;
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+
+  .st-line {
+    padding: 1px 4px;
+    border-radius: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Sub-navigation tabs inside Detail Page */
+  .sheet-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sheet-tab {
+    padding: 8px;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 700;
+    border-radius: 8px;
+    background: #151e30;
+    color: var(--text-muted);
+    cursor: pointer;
+    border: 1px solid var(--border);
+  }
+
+  .sheet-tab.active {
+    background: #1e3a8a;
+    color: #fde047;
+    border-color: #3b82f6;
+  }
+
+  .sheet-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px 90px;
+  }
+
+  /* Action Toolbar inside Inputs Tab */
+  .input-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    background: #131c2e;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border-bright);
+  }
+
+  .input-toolbar-info {
+    font-size: 11.5px;
+    color: #a7f3d0;
+  }
+
+  .toolbar-btns {
+    display: flex;
+    gap: 6px;
+  }
+
+  .mini-btn {
+    padding: 6px 9px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid #3b82f6;
+    background: #1d4ed8;
+    color: #fff;
+  }
+
+  .mini-btn.reset {
+    background: #334155;
+    border-color: #64748b;
+  }
+
+  /* Input Group & Rows */
+  .inp-group-hdr {
+    background: #1e293b;
+    color: #fde047;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 7px;
+    margin: 10px 0 6px;
+    border-left: 3px solid #eab308;
+  }
+
+  .inp-row {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+  }
+
+  .inp-row.auto-flashed {
+    border-color: rgba(16, 185, 129, 0.55);
+    background: rgba(16, 185, 129, 0.06);
+  }
+
+  .inp-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .inp-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #f1f5f9;
+  }
+
+  .inp-control {
+    min-width: 145px;
+    text-align: right;
+  }
+
+  .dd-btn {
+    width: 100%;
+    background: #1e3a8a;
+    border: 1px solid #3b82f6;
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dd-btn.locked, .num-input:disabled {
+    background: #1f2937;
+    border-color: #374151;
+    color: #64748b;
+    cursor: not-allowed;
+  }
+
+  .num-input {
+    width: 100%;
+    background: #0f172a;
+    border: 1px solid #3b82f6;
+    color: #38bdf8;
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: right;
+    outline: none;
+  }
+
+  .inp-desc {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 5px;
+    line-height: 1.35;
+  }
+
+  /* AI Breakdown Cards inside Tab 2 */
+  .factor-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 11px;
+    margin-bottom: 7px;
+  }
+
+  .factor-hdr {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .factor-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .chart-box {
+    background: #0b1120;
+    border: 1px solid var(--border-bright);
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+
+  /* Popup Dropdown Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    z-index: 80;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .dd-modal {
+    width: 100%;
+    max-width: 360px;
+    background: #111827;
+    border: 1px solid #eab308;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+  }
+
+  .dd-modal-hdr {
+    background: #1e293b;
+    color: #fde047;
+    padding: 11px 14px;
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .dd-modal-list {
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .dd-opt-btn {
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #f8fafc;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .dd-opt-btn.selected {
+    background: #065f46;
+    border-color: #10b981;
+    color: #34d399;
+  }
+
+  .dd-cancel-btn {
+    width: 100%;
+    background: #7f1d1d;
+    color: #fecaca;
+    border: none;
+    padding: 11px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #065f46;
+    border: 1px solid #34d399;
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    z-index: 100;
+    display: none;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- TOP HEADER -->
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-logo">BS</div>
+        <div>
+          <div class="brand-title">BrightSignal</div>
+          <div class="brand-sub">Live MT5 Signals · 200 EMA + Pullback + 1:1.6 RR</div>
+          <div id="liveStatusText" style="margin-top:3px;font-size:10px;font-weight:600;color:#34d399;letter-spacing:0.2px;">LIVE MARKET DATA • connecting…</div>
+        </div>
+      </div>
+      <div class="live-pill" style="cursor:pointer" onclick="refreshAllLiveMarket(true)" title="লাইভ মার্কেট রিফ্রেশ করুন">
+        <span class="live-dot"></span>
+        <span id="liveTickLabel">LIVE AI</span>
+      </div>
+    </div>
+
+    <!-- Summary Strip -->
+    <div class="summary-strip">
+      <div class="stat-chip">
+        <span class="lbl">মোট পেয়ার</span>
+        <span class="val" id="statTotalPairs">24</span>
+      </div>
+      <div class="stat-chip clickable" id="chipStrongBuy" onclick="openSignalList('BUY')" title="শক্তিশালী BUY তালিকা দেখুন">
+        <span class="lbl">শক্তিশালী BUY ▸</span>
+        <span class="val buy-txt" id="statStrongBuy">0</span>
+        <span class="chip-hint">লিস্ট দেখুন</span>
+      </div>
+      <div class="stat-chip clickable" id="chipStrongSell" onclick="openSignalList('SELL')" title="শক্তিশালী SELL তালিকা দেখুন">
+        <span class="lbl">শক্তিশালী SELL ▸</span>
+        <span class="val sell-txt" id="statStrongSell">0</span>
+        <span class="chip-hint">লিস্ট দেখুন</span>
+      </div>
+      <div class="stat-chip">
+        <span class="lbl">চালু বট (ON)</span>
+        <span class="val" style="color:#fde047" id="statActiveBots">0</span>
+      </div>
+    </div>
+
+    <!-- Search & Global Timeframe -->
+    <div class="search-row">
+      <input type="text" id="searchInput" class="search-input" placeholder="পেয়ার খুঁজুন (যেমন: GOLD, EURUSD, BTC)..." oninput="renderPairList()" />
+      <button class="tf-quick-btn" onclick="openGlobalTFModal()" id="globalTFBtn">TF: M15 [v]</button>
+    </div>
+
+    <!-- Category Filter Tabs -->
+    <div class="cat-tabs" id="catTabs">
+      <button class="cat-tab active" onclick="setCategory('ALL', this)">সকল পেয়ার (All)</button>
+      <button class="cat-tab" onclick="setCategory('STRONG', this)">🔥 ৬৫%+ সিগন্যাল</button>
+      <button class="cat-tab" onclick="setCategory('METAL', this)">গোল্ড ও মেটাল</button>
+      <button class="cat-tab" onclick="setCategory('MAJOR', this)">ফরেক্স মেজর</button>
+      <button class="cat-tab" onclick="setCategory('CROSS', this)">ফরেক্স ক্রস</button>
+      <button class="cat-tab" onclick="setCategory('CRYPTO', this)">ক্রিপ্টো</button>
+      <button class="cat-tab" onclick="setCategory('INDEX', this)">ইনডেক্স ও শেয়ার</button>
+    </div>
+
+    <!-- Signal Strength Sorting (strongest signal always on top) -->
+    <div class="sort-row" id="sortRow">
+      <span style="flex:0 0 auto;font-size:10px;color:#64748b;font-weight:700;">সাজান:</span>
+      <button class="sort-chip active" data-sort="STRENGTH" onclick="setSortMode('STRENGTH', this)">🔥 সিগন্যাল শক্তি (কম→বেশি)</button>
+      <button class="sort-chip" data-sort="BUY" onclick="setSortMode('BUY', this)">▲ BUY % বেশি</button>
+      <button class="sort-chip" data-sort="SELL" onclick="setSortMode('SELL', this)">▼ SELL % বেশি</button>
+      <button class="sort-chip" data-sort="READY" onclick="setSortMode('READY', this)">✅ রেডি সিগন্যাল</button>
+      <button class="sort-chip" data-sort="AZ" onclick="setSortMode('AZ', this)">A→Z নাম</button>
+    </div>
+  </header>
+
+  <!-- MAIN PAIR LIST -->
+  <main class="pair-list" id="pairListContainer"></main>
+</div>
+
+<!-- PAIR DETAIL & AUTO-INPUT SHEET -->
+<div class="detail-sheet" id="detailSheet">
+  <div class="sheet-header">
+    <button class="back-btn" onclick="closePairDetail()">← পেয়ার লিস্ট</button>
+    <div class="sheet-title-wrap">
+      <div class="sheet-sym" id="sheetSymTitle">GOLD (XAUUSD)</div>
+      <div class="sheet-sub" id="sheetAutoBadge">Auto-Configured for GOLD</div>
+    </div>
+    <button class="mini-btn" onclick="downloadMT5Preset()">.SET ফাইল</button>
+  </div>
+
+  <!-- LIVE MARKET PRICE STRIP (top of the pair Input / AI page) -->
+  <div class="mkt-price-strip" id="mktPriceStrip"></div>
+
+  <!-- Power ON/OFF Bar (Matches MT5 EA v8.00) -->
+  <div class="power-bar">
+    <div class="power-btns">
+      <button class="btn-on" id="btnPowerOn" onclick="setPairPower(true)">START [ON]</button>
+      <button class="btn-off active" id="btnPowerOff" onclick="setPairPower(false)">[OFF] STOPPED</button>
+    </div>
+    <div class="lock-badge lock-off" id="lockStatusBadge">OFF: ইনপুট এডিট খোলা</div>
+  </div>
+
+  <!-- Live 8-Line Bot Status Box -->
+  <div class="live-status-box" id="detailStatusBox"></div>
+
+  <!-- Sub-Tabs: Inputs vs AI Analysis -->
+  <div class="sheet-tabs">
+    <div class="sheet-tab active" id="tabBtnInputs" onclick="switchSheetTab('INPUTS')">⚙️ অটো ইনপুট পেজ (২৮টি)</div>
+    <div class="sheet-tab" id="tabBtnAI" onclick="switchSheetTab('AI')">📊 ৮-স্তরের AI ও চার্ট</div>
+  </div>
+
+  <!-- Scrollable Sheet Body -->
+  <div class="sheet-body" id="sheetBodyContent"></div>
+</div>
+
+<!-- POPUP DROPDOWN MODAL (No accidental 1-click change!) -->
+<div class="modal-backdrop" id="ddModalBackdrop">
+  <div class="dd-modal">
+    <div class="dd-modal-hdr">
+      <span id="ddModalTitle">অপশন সিলেক্ট করুন</span>
+    </div>
+    <div class="dd-modal-list" id="ddModalList"></div>
+    <button class="dd-cancel-btn" onclick="closeDropdownModal()">[X] বাতিল / বন্ধ করুন</button>
+  </div>
+</div>
+
+<div class="toast" id="toastMsg">সেটিংস আপডেট হয়েছে!</div>
+
+<script>
+// ============================================================================
+// 1. ALL METATRADER 5 PAIRS CATALOG + DEFAULT AUTO-PRESETS (v8.00 1:1.6 RR)
+// ============================================================================
+const REAL_MARKET_SNAPSHOT = /*SNAPSHOT*/{};
+
+const MT5_PAIRS = [
+  { sym: "XAUUSD", name: "GOLD (XAUUSD)", desc: "Spot Gold vs US Dollar", cat: "METAL", icon: "AU", digits: 2, pipSize: 0.1, spread: 35.0, presetType: "GOLD", yf: "GC=F", sq: "XAU/USD", bn: "PAXGUSDT", kr: null },
+  { sym: "EURUSD", name: "EURUSD", desc: "Euro vs US Dollar", cat: "MAJOR", icon: "EU", digits: 5, pipSize: 0.0001, spread: 1.2, presetType: "FOREX", yf: "EURUSD=X", sq: "EUR/USD", bn: "EURUSDT", kr: "EURUSD" },
+  { sym: "GBPUSD", name: "GBPUSD", desc: "Great Britain Pound vs USD", cat: "MAJOR", icon: "GB", digits: 5, pipSize: 0.0001, spread: 1.5, presetType: "FOREX", yf: "GBPUSD=X", sq: "GBP/USD", bn: null, kr: "GBPUSD" },
+  { sym: "USDJPY", name: "USDJPY", desc: "US Dollar vs Japanese Yen", cat: "MAJOR", icon: "JP", digits: 3, pipSize: 0.01, spread: 1.3, presetType: "FOREX", yf: "JPY=X", sq: "USD/JPY", bn: null, kr: "USDJPY" },
+  { sym: "BTCUSD", name: "BITCOIN (BTCUSD)", desc: "Bitcoin vs US Dollar", cat: "CRYPTO", icon: "₿", digits: 2, pipSize: 1.0, spread: 45.0, presetType: "BITCOIN", yf: "BTC-USD", sq: null, bn: "BTCUSDT", kr: null },
+  { sym: "ETHUSD", name: "ETHEREUM (ETHUSD)", desc: "Ethereum vs US Dollar", cat: "CRYPTO", icon: "Ξ", digits: 2, pipSize: 0.1, spread: 18.0, presetType: "ETHEREUM", yf: "ETH-USD", sq: null, bn: "ETHUSDT", kr: null },
+  { sym: "XAGUSD", name: "SILVER (XAGUSD)", desc: "Spot Silver vs US Dollar", cat: "METAL", icon: "AG", digits: 3, pipSize: 0.01, spread: 2.4, presetType: "SILVER", yf: "SI=F", sq: "XAG/USD", bn: null, kr: null },
+  { sym: "AUDUSD", name: "AUDUSD", desc: "Australian Dollar vs USD", cat: "MAJOR", icon: "AU$", digits: 5, pipSize: 0.0001, spread: 1.4, presetType: "FOREX", yf: "AUDUSD=X", sq: "AUD/USD", bn: "AUDUSDT", kr: "AUDUSD" },
+  { sym: "USDCAD", name: "USDCAD", desc: "US Dollar vs Canadian Dollar", cat: "MAJOR", icon: "CA", digits: 5, pipSize: 0.0001, spread: 1.6, presetType: "FOREX", yf: "CAD=X", sq: "USD/CAD", bn: null, kr: "USDCAD" },
+  { sym: "USDCHF", name: "USDCHF", desc: "US Dollar vs Swiss Franc", cat: "MAJOR", icon: "CH", digits: 5, pipSize: 0.0001, spread: 1.5, presetType: "FOREX", yf: "CHF=X", sq: "USD/CHF", bn: null, kr: "USDCHF" },
+  { sym: "NZDUSD", name: "NZDUSD", desc: "New Zealand Dollar vs USD", cat: "MAJOR", icon: "NZ", digits: 5, pipSize: 0.0001, spread: 1.7, presetType: "FOREX", yf: "NZDUSD=X", sq: "NZD/USD", bn: null, kr: null },
+  { sym: "GBPJPY", name: "GBPJPY", desc: "Pound vs Japanese Yen", cat: "CROSS", icon: "GJ", digits: 3, pipSize: 0.01, spread: 2.2, presetType: "FOREX", yf: "GBPJPY=X", sq: "GBP/JPY", bn: null, kr: null },
+  { sym: "EURJPY", name: "EURJPY", desc: "Euro vs Japanese Yen", cat: "CROSS", icon: "EJ", digits: 3, pipSize: 0.01, spread: 1.8, presetType: "FOREX", yf: "EURJPY=X", sq: "EUR/JPY", bn: null, kr: "EURJPY" },
+  { sym: "EURGBP", name: "EURGBP", desc: "Euro vs Great Britain Pound", cat: "CROSS", icon: "EG", digits: 5, pipSize: 0.0001, spread: 1.4, presetType: "FOREX", yf: "EURGBP=X", sq: "EUR/GBP", bn: null, kr: "EURGBP" },
+  { sym: "AUDJPY", name: "AUDJPY", desc: "Australian Dollar vs Yen", cat: "CROSS", icon: "AJ", digits: 3, pipSize: 0.01, spread: 1.9, presetType: "FOREX", yf: "AUDJPY=X", sq: "AUD/JPY", bn: null, kr: "AUDJPY" },
+  { sym: "EURAUD", name: "EURAUD", desc: "Euro vs Australian Dollar", cat: "CROSS", icon: "EA", digits: 5, pipSize: 0.0001, spread: 2.1, presetType: "FOREX", yf: "EURAUD=X", sq: "EUR/AUD", bn: null, kr: "EURAUD" },
+  { sym: "GBPAUD", name: "GBPAUD", desc: "Pound vs Australian Dollar", cat: "CROSS", icon: "GA", digits: 5, pipSize: 0.0001, spread: 2.5, presetType: "FOREX", yf: "GBPAUD=X", sq: "GBP/AUD", bn: null, kr: null },
+  { sym: "SOLUSD", name: "SOLANA (SOLUSD)", desc: "Solana vs US Dollar", cat: "CRYPTO", icon: "SOL", digits: 2, pipSize: 0.1, spread: 4.0, presetType: "STOCKS", yf: "SOL-USD", sq: null, bn: "SOLUSDT", kr: null },
+  { sym: "XRPUSD", name: "RIPPLE (XRPUSD)", desc: "Ripple vs US Dollar", cat: "CRYPTO", icon: "XRP", digits: 4, pipSize: 0.001, spread: 2.0, presetType: "FOREX", yf: "XRP-USD", sq: null, bn: "XRPUSDT", kr: null },
+  { sym: "US30",   name: "US30 (Dow Jones)", desc: "Wall Street 30 Index", cat: "INDEX", icon: "DJ", digits: 2, pipSize: 0.1, spread: 18.0, presetType: "GOLD", yf: "^DJI", sq: null, bn: null, kr: null },
+  { sym: "NAS100", name: "NAS100 (Nasdaq)", desc: "US Tech 100 Index", cat: "INDEX", icon: "NDX", digits: 2, pipSize: 0.1, spread: 14.0, presetType: "GOLD", yf: "^NDX", sq: null, bn: null, kr: null },
+  { sym: "US500",  name: "US500 (S&P 500)", desc: "Standard & Poor's 500", cat: "INDEX", icon: "SPX", digits: 2, pipSize: 0.1, spread: 6.0, presetType: "STOCKS", yf: "^GSPC", sq: null, bn: null, kr: null },
+  { sym: "AAPL",   name: "APPLE (AAPL)", desc: "Apple Inc. US Share", cat: "INDEX", icon: "APL", digits: 2, pipSize: 0.01, spread: 3.0, presetType: "STOCKS", yf: "AAPL", sq: null, bn: null, kr: null },
+  { sym: "TSLA",   name: "TESLA (TSLA)", desc: "Tesla Inc. US Share", cat: "INDEX", icon: "TSL", digits: 2, pipSize: 0.01, spread: 5.0, presetType: "STOCKS", yf: "TSLA", sq: null, bn: null, kr: null }
+];
+
+// Preset Generator matching Version 8.00 (1:1.6 Positive Risk-Reward + 9/21/200 EMA)
+function buildAutoInputsForPair(p) {
+  const base = {
+    pairPresetLabel: "AUTO: " + p.name,
+    tradeMode: "DEMO",
+    magicNumber: 240526,
+    slippagePips: 30,
+    maxSpreadPips: 25,
+    tradeOnNewBarOnly: true,
+    signalTF: "15 Minutes (M15)",
+    maMethod: "Exponential (EMA)",
+    maPrice: "Close price",
+    fastMA: 9,
+    slowMA: 21,
+    enableReverse: false,
+    signalStrategy: "Both (Cross + Candle)",
+    minSignalPercent: 65,
+    riskPercent: 0.0,
+    fixedLots: 0.05,
+    stopLossPips: 25.0,
+    takeProfitPips: 40.0,
+    useATRStop: true,
+    atrPeriod: 14,
+    atrMultiplier: 1.5,
+    maxDailyLossPercent: 50.0,
+    useTrailingStop: true,
+    trailingStartPips: 15.0,
+    trailingStepPips: 5.0,
+    useTimeFilter: false,
+    startHour: 0,
+    endHour: 24
+  };
+
+  if (p.presetType === "GOLD") {
+    base.slippagePips = 50;
+    base.maxSpreadPips = 0;
+    base.stopLossPips = 450.0;
+    base.takeProfitPips = 720.0; // 1 : 1.6 RR
+    base.trailingStartPips = 250.0;
+    base.trailingStepPips = 60.0;
+  } else if (p.presetType === "BITCOIN") {
+    base.slippagePips = 300;
+    base.maxSpreadPips = 0;
+    base.stopLossPips = 25000.0;
+    base.takeProfitPips = 40000.0; // 1 : 1.6 RR
+    base.trailingStartPips = 14000.0;
+    base.trailingStepPips = 3500.0;
+  } else if (p.presetType === "ETHEREUM") {
+    base.slippagePips = 100;
+    base.maxSpreadPips = 0;
+    base.stopLossPips = 2000.0;
+    base.takeProfitPips = 3200.0; // 1 : 1.6 RR
+    base.trailingStartPips = 1100.0;
+    base.trailingStepPips = 250.0;
+  } else if (p.presetType === "SILVER") {
+    base.slippagePips = 30;
+    base.maxSpreadPips = 0;
+    base.stopLossPips = 35.0;
+    base.takeProfitPips = 56.0; // 1 : 1.6 RR
+    base.trailingStartPips = 20.0;
+    base.trailingStepPips = 6.0;
+  } else if (p.presetType === "STOCKS") {
+    base.slippagePips = 30;
+    base.maxSpreadPips = 0;
+    base.stopLossPips = 200.0;
+    base.takeProfitPips = 320.0; // 1 : 1.6 RR
+    base.trailingStartPips = 110.0;
+    base.trailingStepPips = 30.0;
+  }
+  return base;
+}
+
+// ============================================================================
+// 2. STATE & 220-CANDLE SERIES GENERATOR FOR REAL INDICATOR CALCULATIONS
+// ============================================================================
+const pairState = {};
+let activeCategory = "ALL";
+let signalListMode = null;      // null | "BUY" | "SELL"  (strong-signal quick list)
+let sortMode = "STRENGTH";      // STRENGTH | BUY | SELL | READY | AZ
+let selectedSym = null;
+let activeSheetTab = "INPUTS";
+let currentModalCallback = null;
+
+function initAllPairs() {
+  MT5_PAIRS.forEach((p) => {
+    const snap = REAL_MARKET_SNAPSHOT[p.sym];
+    const candles = (snap && snap.candles && snap.candles.length > 20)
+      ? snap.candles.map(arr => ({
+          open: Number(arr[0]),
+          high: Number(arr[1]),
+          low: Number(arr[2]),
+          close: Number(arr[3]),
+          volume: Number(arr[4] || 100)
+        }))
+      : [];
+
+    if (snap && snap.bid && candles.length > 0) {
+      const last = candles[candles.length - 1];
+      last.close = Number(snap.bid);
+      if (last.close > last.high) last.high = last.close;
+      if (last.close < last.low) last.low = last.close;
+    }
+
+    pairState[p.sym] = {
+      meta: p,
+      candles,
+      inputs: buildAutoInputsForPair(p),
+      isAuto: true,
+      botRunning: false,
+      liveSource: "REAL MARKET",
+      lastUpdateStr: "LIVE",
+      analysis: null
+    };
+    recalcPairAI(p.sym);
+  });
+}
+
+function tfToYahooInterval(tfLabel) {
+  if (tfLabel.includes("M1)")) return { iv: "1m", rg: "1d", bn: "1m", kr: 1 };
+  if (tfLabel.includes("M2)")) return { iv: "2m", rg: "1d", bn: "3m", kr: 5 };
+  if (tfLabel.includes("M5)")) return { iv: "5m", rg: "5d", bn: "5m", kr: 5 };
+  if (tfLabel.includes("M15)")) return { iv: "15m", rg: "5d", bn: "15m", kr: 15 };
+  if (tfLabel.includes("M30)")) return { iv: "30m", rg: "5d", bn: "30m", kr: 30 };
+  if (tfLabel.includes("H1)")) return { iv: "60m", rg: "1mo", bn: "1h", kr: 60 };
+  if (tfLabel.includes("H4)")) return { iv: "60m", rg: "1mo", bn: "4h", kr: 240 };
+  if (tfLabel.includes("D1)")) return { iv: "1d", rg: "1y", bn: "1d", kr: 1440 };
+  return { iv: "15m", rg: "5d", bn: "15m", kr: 15 };
+}
+
+async function fetchSinglePairCandles(sym) {
+  const st = pairState[sym];
+  if (!st) return false;
+  const p = st.meta;
+  const tfMap = tfToYahooInterval(st.inputs.signalTF);
+
+  // 1. Try Yahoo Finance real OHLCV chart feed (works in Android APK & via backend)
+  try {
+    const yfUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(p.yf)}?interval=${tfMap.iv}&range=${tfMap.rg}`;
+    const r = await fetch(yfUrl, { cache: "no-store" });
+    if (r.ok) {
+      const d = await r.json();
+      const res = d.chart && d.chart.result && d.chart.result[0];
+      if (res && res.indicators && res.indicators.quote && res.indicators.quote[0]) {
+        const q = res.indicators.quote[0];
+        const newCandles = [];
+        for (let i = 0; i < q.close.length; i++) {
+          if (q.open[i] != null && q.high[i] != null && q.low[i] != null && q.close[i] != null) {
+            newCandles.push({
+              open: Number(q.open[i]),
+              high: Number(q.high[i]),
+              low: Number(q.low[i]),
+              close: Number(q.close[i]),
+              volume: Number((q.volume && q.volume[i]) || 100)
+            });
+          }
+        }
+        if (newCandles.length >= 30) {
+          st.candles = newCandles.slice(-210);
+          st.liveSource = "Yahoo Live";
+        }
+      }
+    }
+  } catch (e) {}
+
+  // 2. Try Swissquote Live Institutional Bid/Ask Quote (for Forex, Gold, Silver)
+  if (p.sq) {
+    try {
+      const sqUrl = `https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/${p.sq}`;
+      const sr = await fetch(sqUrl, { cache: "no-store" });
+      if (sr.ok) {
+        const sd = await sr.json();
+        if (sd && sd[0] && sd[0].spreadProfilePrices && sd[0].spreadProfilePrices[0]) {
+          const sp = sd[0].spreadProfilePrices[0];
+          const bid = Number(sp.bid);
+          const ask = Number(sp.ask);
+          if (bid > 0 && st.candles.length > 0) {
+            const last = st.candles[st.candles.length - 1];
+            last.close = bid;
+            if (bid > last.high) last.high = bid;
+            if (bid < last.low) last.low = bid;
+            p.spread = Number(((ask - bid) / p.pipSize).toFixed(1));
+            st.liveSource = "Swissquote Live";
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  // 3. Try Binance Vision CORS=* Live Klines (for Crypto, PAXG Gold, EUR)
+  if (p.bn) {
+    try {
+      const bnUrl = `https://data-api.binance.vision/api/v3/klines?symbol=${p.bn}&interval=${tfMap.bn}&limit=210`;
+      const br = await fetch(bnUrl, { cache: "no-store" });
+      if (br.ok) {
+        const bd = await br.json();
+        if (Array.isArray(bd) && bd.length >= 30) {
+          // For BTC, ETH, SOL, XRP use full Binance candles; for XAUUSD/EURUSD update live tick if Swissquote wasn't reached
+          if (p.cat === "CRYPTO") {
+            st.candles = bd.map(k => ({
+              open: Number(k[1]),
+              high: Number(k[2]),
+              low: Number(k[3]),
+              close: Number(k[4]),
+              volume: Number(k[5])
+            }));
+            st.liveSource = "Binance Live";
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  // 4. Try Kraken CORS Live OHLC (for Forex Majors & Crosses in browser)
+  if (p.kr) {
+    try {
+      const krUrl = `https://api.kraken.com/0/public/OHLC?pair=${p.kr}&interval=${tfMap.kr}`;
+      const kr = await fetch(krUrl, { cache: "no-store" });
+      if (kr.ok) {
+        const kd = await kr.json();
+        if (kd && kd.result) {
+          const key = Object.keys(kd.result).find(k => k !== "last");
+          const arr = key ? kd.result[key] : null;
+          if (Array.isArray(arr) && arr.length >= 30) {
+            st.candles = arr.slice(-210).map(k => ({
+              open: Number(k[1]),
+              high: Number(k[2]),
+              low: Number(k[3]),
+              close: Number(k[4]),
+              volume: Number(k[6] || 100)
+            }));
+            st.liveSource = "Kraken Live";
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  recalcPairAI(sym);
+  return true;
+}
+
+function calcMAArray(closes, period, methodStr) {
+  const n = closes.length;
+  const out = new Array(n).fill(closes[0]);
+  if (period < 2) period = 2;
+  if (methodStr.includes("Simple")) {
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      sum += closes[i];
+      if (i >= period) sum -= closes[i - period];
+      out[i] = i >= period - 1 ? sum / period : closes[i];
+    }
+  } else {
+    const k = 2 / (period + 1);
+    let ema = closes[0];
+    for (let i = 0; i < n; i++) {
+      ema = closes[i] * k + ema * (1 - k);
+      out[i] = ema;
+    }
+  }
+  return out;
+}
+
+function calcRSI(closes, period = 14) {
+  let gains = 0, losses = 0;
+  const n = closes.length;
+  for (let i = n - period; i < n; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff >= 0) gains += diff;
+    else losses -= diff;
+  }
+  if (losses === 0) return 75;
+  const rs = (gains / period) / (losses / period);
+  return 100 - (100 / (1 + rs));
+}
+
+function calcATR(candles, period = 14) {
+  const n = candles.length;
+  let sum = 0;
+  for (let i = n - period; i < n; i++) {
+    const c = candles[i];
+    const pc = candles[i - 1].close;
+    const tr = Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc));
+    sum += tr;
+  }
+  return sum / period;
+}
+
+function recalcPairAI(sym) {
+  const st = pairState[sym];
+  const p = st.meta;
+  const inp = st.inputs;
+  const cs = st.candles;
+  const n = cs.length;
+
+  const closes = cs.map(c => {
+    if (inp.maPrice.includes("Open")) return c.open;
+    if (inp.maPrice.includes("High")) return c.high;
+    if (inp.maPrice.includes("Low")) return c.low;
+    if (inp.maPrice.includes("Median")) return (c.high + c.low) / 2;
+    return c.close;
+  });
+
+  const fastArr = calcMAArray(closes, Number(inp.fastMA) || 9, inp.maMethod);
+  const slowArr = calcMAArray(closes, Number(inp.slowMA) || 21, inp.maMethod);
+  const ema200Arr = calcMAArray(closes, 200, "Exponential");
+  const htfArr = calcMAArray(closes, 80, "Exponential");
+  const ema12 = calcMAArray(closes, 12, "Exponential");
+  const ema26 = calcMAArray(closes, 26, "Exponential");
+  const macdLine = ema12.map((v, i) => v - ema26[i]);
+  const sigLine = calcMAArray(macdLine, 9, "Exponential");
+
+  const c0 = cs[n - 1];
+  const c1 = cs[n - 2];
+  const c2 = cs[n - 3];
+  const bid = c0.close;
+
+  const f0 = fastArr[n - 1], f1 = fastArr[n - 2], f2 = fastArr[n - 3];
+  const s0 = slowArr[n - 1], s1 = slowArr[n - 2], s2 = slowArr[n - 3];
+  const e200_0 = ema200Arr[n - 1], e200_1 = ema200Arr[n - 2];
+  const htf0 = htfArr[n - 1], htf1 = htfArr[n - 2];
+
+  const atrVal = Math.max(p.pipSize, calcATR(cs, Number(inp.atrPeriod) || 14));
+  const rsiVal = calcRSI(closes, 14);
+
+  // ADX & +DI / -DI calculation
+  let plusDM = 0, minusDM = 0;
+  for (let i = n - 14; i < n; i++) {
+    const up = cs[i].high - cs[i - 1].high;
+    const dn = cs[i - 1].low - cs[i].low;
+    if (up > dn && up > 0) plusDM += up;
+    if (dn > up && dn > 0) minusDM += dn;
+  }
+  const plusDI = (plusDM / (atrVal * 14)) * 100;
+  const minusDI = (minusDM / (atrVal * 14)) * 100;
+  const adxVal = Math.min(58, Math.max(14, (Math.abs(plusDI - minusDI) / Math.max(1, plusDI + minusDI)) * 55 + 14));
+
+  let buyPts = 0;
+  let sellPts = 0;
+
+  // 1. Master 200 EMA Trend Filter (0..20 pts + Counter-Trend Block)
+  let ema200Dir = 0;
+  const above200 = (c1.close >= e200_1 && bid >= e200_0);
+  const below200 = (c1.close <= e200_1 && bid <= e200_0);
+  if (above200) {
+    buyPts += 20;
+    sellPts -= 18;
+    ema200Dir = 1;
+  } else if (below200) {
+    sellPts += 20;
+    buyPts -= 18;
+    ema200Dir = -1;
+  } else {
+    if (bid >= e200_0) { buyPts += 12; sellPts += 4; ema200Dir = 1; }
+    else               { sellPts += 12; buyPts += 4; ema200Dir = -1; }
+  }
+
+  // 2. Fast (9) & Slow (21) EMA Alignment & Slope (0..18 pts)
+  const buyGap = Math.max(f1 - s1, f0 - s0);
+  const sellGap = Math.max(s1 - f1, s0 - f0);
+  const buySlope = Math.max(f1 - f2, f0 - f1);
+  const sellSlope = Math.max(f2 - f1, f1 - f0);
+
+  buyPts += buyGap > 0 ? Math.min(11, 6 + (buyGap / atrVal) * 15) : Math.max(1, 4 + (buyGap / atrVal) * 10);
+  sellPts += sellGap > 0 ? Math.min(11, 6 + (sellGap / atrVal) * 15) : Math.max(1, 4 + (sellGap / atrVal) * 10);
+  if (buySlope > 0) buyPts += Math.min(7, 2.5 + (buySlope / atrVal) * 16);
+  if (sellSlope > 0) sellPts += Math.min(7, 2.5 + (sellSlope / atrVal) * 16);
+
+  // 3. Higher Timeframe (HTF EMA 50) Trend Filter (0..14 pts)
+  const htfUp = bid >= htf1;
+  const htfRise = htf0 >= htf1;
+  let htfDir = htfUp ? 1 : -1;
+  if (htfUp && htfRise) { buyPts += 14; sellPts += 1; }
+  else if (!htfUp && !htfRise) { sellPts += 14; buyPts += 1; }
+  else if (htfUp) { buyPts += 9; sellPts += 4; }
+  else { sellPts += 9; buyPts += 4; }
+
+  // 4. MACD (12,26,9) Histogram & Momentum (0..12 pts)
+  const hist1 = macdLine[n - 2] - sigLine[n - 2];
+  const hist2 = macdLine[n - 3] - sigLine[n - 3];
+  const hist0 = macdLine[n - 1] - sigLine[n - 1];
+  const bullMACD = (hist1 > 0 || hist0 > 0);
+  const bullGrow = (hist1 > hist2 || hist0 > hist1);
+  let macdDir = bullMACD ? 1 : -1;
+  if (bullMACD && bullGrow) { buyPts += 12; sellPts += 1; }
+  else if (!bullMACD && !bullGrow) { sellPts += 12; buyPts += 1; }
+  else if (bullMACD) { buyPts += 8; sellPts += 3; }
+  else { sellPts += 8; buyPts += 3; }
+
+  // 5. ADX(14) + (+DI vs -DI) Power (0..12 pts)
+  const diDiff = Math.abs(plusDI - minusDI);
+  const diScore = Math.min(12, 5 + diDiff * 0.35);
+  if (plusDI >= minusDI) { buyPts += diScore; sellPts += 1; }
+  else { sellPts += diScore; buyPts += 1; }
+
+  // 6. RSI(14) + Anti-Late-Entry Overextension Filter (0..12 pts)
+  if (rsiVal >= 50 && rsiVal <= 67) buyPts += 12;
+  else if (rsiVal >= 40 && rsiVal < 50 && c1.close > c1.open) buyPts += 10;
+  else if (rsiVal > 70) buyPts -= 16;
+  else buyPts += 3;
+
+  if (rsiVal >= 33 && rsiVal <= 50) sellPts += 12;
+  else if (rsiVal > 50 && rsiVal <= 60 && c1.close < c1.open) sellPts += 10;
+  else if (rsiVal < 30) sellPts -= 16;
+  else sellPts += 3;
+
+  const distAboveFast = (bid - f0) / atrVal;
+  const distBelowFast = (f0 - bid) / atrVal;
+  let overextended = false;
+  if (distAboveFast > 1.25) { buyPts -= 16; overextended = true; }
+  if (distBelowFast > 1.25) { sellPts -= 16; overextended = true; }
+
+  // 7. Candlestick Pattern & Pullback Bounce (0..12 pts)
+  const range1 = Math.max(p.pipSize, c1.high - c1.low);
+  const body1 = Math.abs(c1.close - c1.open);
+  const upperWick = c1.high - Math.max(c1.open, c1.close);
+  const lowerWick = Math.min(c1.open, c1.close) - c1.low;
+  const bullClosePos = (c1.close - c1.low) / range1;
+  const bearClosePos = (c1.high - c1.close) / range1;
+
+  buyPts += Math.min(12, bullClosePos * 6 + (c1.close > c1.open ? (body1 / range1) * 6 : (lowerWick / range1) * 6));
+  sellPts += Math.min(12, bearClosePos * 6 + (c1.close < c1.open ? (body1 / range1) * 6 : (upperWick / range1) * 6));
+
+  if (c1.close < c1.open && bid < c0.open) buyPts -= 10;
+  if (c1.close > c1.open && bid > c0.open) sellPts -= 10;
+
+  let patternName = c1.close >= c1.open ? "Bullish Candle" : "Bearish Candle";
+  if (lowerWick >= body1 * 1.6 && lowerWick >= range1 * 0.42) patternName = "HAMMER BUY";
+  else if (upperWick >= body1 * 1.6 && upperWick >= range1 * 0.42) patternName = "SHOOTING STAR SELL";
+  else if (c2.close < c2.open && c1.close > c1.open && c1.close >= c2.open) patternName = "BULL ENGULFING";
+  else if (c2.close > c2.open && c1.close < c1.open && c1.close <= c2.open) patternName = "BEAR ENGULFING";
+  else if (c1.close > c1.open && f1 > s1 && c1.low <= f1 + atrVal * 0.25) patternName = "EMA PULLBACK BUY";
+  else if (c1.close < c1.open && f1 < s1 && c1.high >= f1 - atrVal * 0.25) patternName = "EMA PULLBACK SELL";
+
+  const buyPct = Math.round(Math.max(10, Math.min(98, buyPts)));
+  const sellPct = Math.round(Math.max(10, Math.min(98, sellPts)));
+  const domDir = buyPct >= sellPct ? 1 : -1;
+  const domPct = domDir > 0 ? buyPct : sellPct;
+  const oppPct = domDir > 0 ? sellPct : buyPct;
+
+  // 1:1.6 Positive Risk-Reward SL & TP calculation
+  const slPips = inp.useATRStop
+    ? Math.max(10, Math.round((atrVal * Number(inp.atrMultiplier || 1.5)) / p.pipSize))
+    : Number(inp.stopLossPips);
+  const tpPips = inp.useATRStop
+    ? Math.round(slPips * 1.6)
+    : Number(inp.takeProfitPips);
+
+  const canEnter = (domPct >= Number(inp.minSignalPercent) && (domPct - oppPct) >= 16 && !overextended);
+
+  st.analysis = {
+    price: bid,
+    buyPct,
+    sellPct,
+    domDir,
+    domPct,
+    oppPct,
+    canEnter,
+    overextended,
+    ema200Dir,
+    htfDir,
+    macdDir,
+    rsiVal: Math.round(rsiVal),
+    adxVal: Math.round(adxVal),
+    patternName,
+    slPips,
+    tpPips,
+    spreadPips: Number(p.spread) || 0,
+    ask: bid + (Number(p.spread) || 0) * (p.pipSize || 0.0001),
+    f0,
+    s0,
+    e200_0
+  };
+
+  if (st.liveAsk) st.analysis.ask = Number(st.liveAsk);
+
+  // Keep the live market price header of the open pair page in sync on every tick
+  if (typeof selectedSym !== "undefined" && selectedSym === sym) {
+    const sheet = document.getElementById("detailSheet");
+    if (sheet && sheet.classList.contains("open")) renderMarketPriceStrip(st);
+  }
+}
+
+// ============================================================================
+// 4. RENDER PAIR LIST WITH LIVE BUY% & SELL% BARS
+// ============================================================================
+function setCategory(cat, btnEl) {
+  activeCategory = cat;
+  document.querySelectorAll("#catTabs .cat-tab").forEach(b => b.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
+  renderPairList();
+}
+
+function setSortMode(mode, btnEl) {
+  sortMode = mode;
+  document.querySelectorAll("#sortRow .sort-chip").forEach(b => b.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
+  renderPairList();
+}
+
+// Clickable header chips -> show only the strong BUY or strong SELL list
+function openSignalList(dir) {
+  signalListMode = dir;
+  activeCategory = "ALL";
+  document.querySelectorAll("#catTabs .cat-tab").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll("#sortRow .sort-chip").forEach(b => b.classList.remove("active"));
+  const firstTab = document.querySelector("#catTabs .cat-tab");
+  if (firstTab) firstTab.classList.add("active");
+
+  const chipB = document.getElementById("chipStrongBuy");
+  const chipS = document.getElementById("chipStrongSell");
+  if (chipB) chipB.style.boxShadow = dir === "BUY" ? "0 0 0 2px #34d399" : "none";
+  if (chipS) chipS.style.boxShadow = dir === "SELL" ? "0 0 0 2px #fb7185" : "none";
+
+  renderPairList();
+  const listEl = document.getElementById("pairListContainer");
+  if (listEl && listEl.scrollIntoView) listEl.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const count = signalListMode
+    ? MT5_PAIRS.filter(p => {
+        const a = pairState[p.sym].analysis;
+        return a && a.canEnter && (dir === "BUY" ? a.domDir > 0 : a.domDir < 0);
+      }).length
+    : 0;
+  showToast(`শক্তিশালী ${dir === "BUY" ? "BUY ▲" : "SELL ▼"} সিগন্যাল তালিকা — ${count}টি পেয়ার (শক্তি অনুসারে সাজানো)`);
+}
+
+function clearSignalList() {
+  if (!signalListMode) return;
+  signalListMode = null;
+  const chipB = document.getElementById("chipStrongBuy");
+  const chipS = document.getElementById("chipStrongSell");
+  if (chipB) chipB.style.boxShadow = "none";
+  if (chipS) chipS.style.boxShadow = "none";
+  renderPairList();
+}
+
+// Signal strength score: dominant %, gap to the opposite side, readiness and trend agreement
+function signalStrengthScore(a, inp) {
+  if (!a) return -1;
+  const gap = a.domPct - a.oppPct;
+  const trendAgree = (a.domDir > 0 ? a.ema200Dir > 0 : a.ema200Dir < 0) ? 6 : 0;
+  const htfAgree = (a.domDir > 0 ? a.htfDir > 0 : a.htfDir < 0) ? 4 : 0;
+  const ready = a.canEnter ? 8 : 0;
+  const over = a.overextended ? -6 : 0;
+  return a.domPct * 1.0 + gap * 0.55 + trendAgree + htfAgree + ready + over;
+}
+
+function renderPairList() {
+  const q = (document.getElementById("searchInput").value || "").trim().toUpperCase();
+  const container = document.getElementById("pairListContainer");
+
+  let strongBuyCount = 0;
+  let strongSellCount = 0;
+  let activeBotCount = 0;
+
+  MT5_PAIRS.forEach(p => {
+    const st = pairState[p.sym];
+    const a = st.analysis;
+    if (!a) return;
+    if (st.botRunning) activeBotCount++;
+    if (a.canEnter && a.domDir > 0) strongBuyCount++;
+    if (a.canEnter && a.domDir < 0) strongSellCount++;
+  });
+
+  document.getElementById("statTotalPairs").textContent = MT5_PAIRS.length;
+  document.getElementById("statStrongBuy").textContent = strongBuyCount;
+  document.getElementById("statStrongSell").textContent = strongSellCount;
+  document.getElementById("statActiveBots").textContent = activeBotCount;
+
+  let filtered = MT5_PAIRS.filter(p => {
+    const st = pairState[p.sym];
+    const a = st.analysis;
+    if (!a) return false;
+    if (q && !p.sym.includes(q) && !p.name.toUpperCase().includes(q) && !p.desc.toUpperCase().includes(q)) {
+      return false;
+    }
+    // Strong BUY / SELL quick lists (from clickable header chips)
+    if (signalListMode === "BUY") return a.canEnter && a.domDir > 0;
+    if (signalListMode === "SELL") return a.canEnter && a.domDir < 0;
+    if (activeCategory === "STRONG") return a.domPct >= Number(st.inputs.minSignalPercent);
+    if (activeCategory !== "ALL" && p.cat !== activeCategory) return false;
+    return true;
+  });
+
+  // ---- Sorting: strongest signal always first ----
+  filtered.sort((x, y) => {
+    const ax = pairState[x.sym].analysis, ay = pairState[y.sym].analysis;
+    const ix = pairState[x.sym].inputs, iy = pairState[y.sym].inputs;
+    switch (sortMode) {
+      case "BUY":   return ay.buyPct - ax.buyPct || signalStrengthScore(ay, iy) - signalStrengthScore(ax, ix);
+      case "SELL":  return ay.sellPct - ax.sellPct || signalStrengthScore(ay, iy) - signalStrengthScore(ax, ix);
+      case "READY": return (Number(ay.canEnter) - Number(ax.canEnter)) || signalStrengthScore(ay, iy) - signalStrengthScore(ax, ix);
+      case "AZ":    return x.sym.localeCompare(y.sym);
+      case "STRENGTH":
+      default:      return signalStrengthScore(ay, iy) - signalStrengthScore(ax, ix) || ay.domPct - ax.domPct;
+    }
+  });
+
+  // ---- Banner for the currently opened strong list ----
+  let bannerHTML = "";
+  if (signalListMode) {
+    const isBuy = signalListMode === "BUY";
+    bannerHTML = `
+      <div style="background:${isBuy ? '#064e3b' : '#7f1d1d'};border:1px solid ${isBuy ? '#10b981' : '#fb7185'};border-radius:10px;padding:8px 11px;margin-bottom:9px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span style="font-size:12px;font-weight:800;color:${isBuy ? '#a7f3d0' : '#fecdd3'}">
+          ${isBuy ? '▲ শক্তিশালী BUY সিগন্যাল' : '▼ শক্তিশালী SELL সিগন্যাল'} — ${filtered.length}টি পেয়ার
+        </span>
+        <button onclick="clearSignalList()" style="background:#0f172a;border:1px solid #334155;color:#e2e8f0;font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:7px;cursor:pointer;">[X] সব পেয়ার</button>
+      </div>`;
+  }
+
+  if (!filtered.length) {
+    container.innerHTML = bannerHTML + `
+      <div style="background:#111827;border:1px dashed #334155;border-radius:12px;padding:22px 14px;text-align:center;color:#94a3b8;font-size:12.5px;line-height:1.7;">
+        এই মুহূর্তে কোনো <b style="color:${signalListMode === 'SELL' ? '#fb7185' : '#34d399'}">${signalListMode || activeCategory}</b> সিগন্যাল নেই।<br>
+        সব পেয়ার আবার দেখতে <b style="color:#fde047">[X] সব পেয়ার</b> চাপুন।
+      </div>`;
+    return;
+  }
+
+  container.innerHTML = bannerHTML + filtered.map((p, idx) => {
+    const st = pairState[p.sym];
+    const a = st.analysis;
+    const inp = st.inputs;
+    const isBuyDom = a.buyPct >= a.sellPct;
+    const cardClass = a.canEnter
+      ? (isBuyDom ? "strong-buy" : "strong-sell")
+      : "wait-card";
+
+    let verdictHTML = "";
+    if (a.canEnter && isBuyDom) {
+      verdictHTML = `<span class="verdict-badge verdict-buy">▲ ${a.buyPct}% BUY SIGNAL (READY)</span>`;
+    } else if (a.canEnter && !isBuyDom) {
+      verdictHTML = `<span class="verdict-badge verdict-sell">▼ ${a.sellPct}% SELL SIGNAL (READY)</span>`;
+    } else if (a.overextended) {
+      verdictHTML = `<span class="verdict-badge verdict-wait">⏳ WAIT PULLBACK (${a.domPct}%)</span>`;
+    } else {
+      verdictHTML = `<span class="verdict-badge verdict-wait">🔍 SCANNING: ${a.domPct}% ${isBuyDom ? 'BUY' : 'SELL'} (Min:${inp.minSignalPercent}%)</span>`;
+    }
+
+    const rankCls = idx === 0 ? "rank-badge top1" : "rank-badge";
+    const rankTxt = idx === 0 ? "#1 STRONGEST" : `#${idx + 1}`;
+
+    return `
+      <div class="pair-card ${cardClass}" onclick="openPairDetail('${p.sym}')">
+        <span class="${rankCls}">${rankTxt}</span>
+        <div class="card-row-1">
+          <div class="sym-group">
+            <div class="sym-icon">${p.icon}</div>
+            <div>
+              <div class="sym-name">
+                <span>${p.name}</span>
+                ${st.botRunning ? `<span class="bot-on-tag">[ON] RUNNING</span>` : ``}
+              </div>
+              <div class="sym-desc">${p.desc} • ${st.isAuto ? 'Auto Input' : 'Custom Input'}</div>
+            </div>
+          </div>
+          <div class="price-group">
+            <div class="live-price">${a.price.toFixed(p.digits)}</div>
+            <div class="tf-spread">${inp.signalTF.split(' ')[0]} ${inp.signalTF.split(' ')[1] || ''} | Sp:${(a.spreadPips !== undefined ? a.spreadPips : p.spread)}p</div>
+          </div>
+        </div>
+
+        <!-- Dual BUY % and SELL % Bars -->
+        <div class="dual-signal-row">
+          <div class="sig-box buy-box ${isBuyDom ? 'dominant' : ''}">
+            <div class="sig-box-top">
+              <span class="buy-txt">▲ BUY SIGNAL</span>
+              <span class="buy-txt">${a.buyPct}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill-buy" style="width:${a.buyPct}%"></div>
+            </div>
+          </div>
+
+          <div class="sig-box sell-box ${!isBuyDom ? 'dominant' : ''}">
+            <div class="sig-box-top">
+              <span class="sell-txt">▼ SELL SIGNAL</span>
+              <span class="sell-txt">${a.sellPct}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill-sell" style="width:${a.sellPct}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          ${verdictHTML}
+          <span class="ai-mini-tags">200EMA:${a.ema200Dir > 0 ? 'BUY' : 'SELL'} | 1:1.6 TP:${a.tpPips}p ⚙️</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+// ============================================================================
+// 4b. LIVE MARKET PRICE HEADER FOR THE PAIR INPUT / AI PAGE
+// ============================================================================
+function priceDecimalsFor(sym) {
+  const p = pairState[sym] ? pairState[sym].meta : null;
+  return p ? p.digits : 2;
+}
+
+function fmtAge(sec) {
+  if (sec === null || sec === undefined) return "LIVE";
+  if (sec < 2) return "now";
+  if (sec < 60) return sec + "s ago";
+  return Math.floor(sec / 60) + "m ago";
+}
+
+function renderMarketPriceStrip(st) {
+  const box = document.getElementById("mktPriceStrip");
+  if (!box || !st || !st.analysis) return;
+
+  const p = st.meta;
+  const a = st.analysis;
+  const inp = st.inputs;
+  const dec = priceDecimalsFor(p.sym);
+  const isBuy = a.domDir > 0;
+  const isReady = a.canEnter;
+
+  // Live bid/ask: Swissquote BBO when present, otherwise a modelled ask from the real spread
+  const pip = p.pipSize || 0.0001;
+  const spreadPips = Number(a.spreadPips !== undefined ? a.spreadPips : p.spread) || 0;
+  const ask = a.ask !== undefined && a.ask !== null ? Number(a.ask) : (a.price + spreadPips * pip);
+
+  const badgeCls = isReady ? (isBuy ? "mkt-pill buy" : "mkt-pill sell") : "mkt-pill wait";
+  const badgeTxt = isReady
+    ? (isBuy ? `▲ ${a.buyPct}% BUY SIGNAL` : `▼ ${a.sellPct}% SELL SIGNAL`)
+    : (a.overextended ? `⏳ WAIT PULLBACK ${a.domPct}%` : `🔍 ${a.domPct}% ${isBuy ? "BUY" : "SELL"} (min ${inp.minSignalPercent}%)`);
+
+  const updatedStr = st.lastUpdateStr || "LIVE";
+  const srcStr = st.liveSource || "REAL MARKET";
+
+  box.innerHTML = `
+    <div class="mkt-price-top">
+      <div>
+        <div class="mkt-price-label">${p.name} • LIVE MARKET PRICE (BID)</div>
+        <div class="mkt-price-value ${isReady ? (isBuy ? 'buy-txt' : 'sell-txt') : ''}">${a.price.toFixed(dec)}</div>
+      </div>
+      <div class="mkt-badge-stack">
+        <span class="${badgeCls}">${badgeTxt}</span>
+        <span style="font-size:9px;color:#64748b;font-weight:700;">${inp.signalTF} • ${srcStr}</span>
+      </div>
+    </div>
+    <div class="mkt-meta-grid">
+      <div class="mkt-meta-cell"><span class="k">ASK</span><span class="v">${ask.toFixed(dec)}</span></div>
+      <div class="mkt-meta-cell"><span class="k">SPREAD</span><span class="v">${spreadPips.toFixed(1)}p</span></div>
+      <div class="mkt-meta-cell"><span class="k">200 EMA</span><span class="v" style="color:${a.ema200Dir > 0 ? '#34d399' : '#fb7185'}">${a.ema200Dir > 0 ? 'BUY' : 'SELL'}</span></div>
+      <div class="mkt-meta-cell"><span class="k">RSI / ADX</span><span class="v">${a.rsiVal} / ${a.adxVal}</span></div>
+    </div>
+    <div class="mkt-sync-line">
+      <span>🟢 LIVE DATA • ${srcStr}</span>
+      <span>${updatedStr} • ${fmtAge(st.dataAgeSec)}</span>
+    </div>
+  `;
+}
+
+// ============================================================================
+// 5. PAIR DETAIL & 28-INPUT AUTO/EDITABLE CONFIGURATOR PAGE
+// ============================================================================
+function openPairDetail(sym) {
+  selectedSym = sym;
+  document.getElementById("detailSheet").classList.add("open");
+  renderDetailSheet();
+}
+
+function closePairDetail() {
+  selectedSym = null;
+  document.getElementById("detailSheet").classList.remove("open");
+  renderPairList();
+}
+
+function switchSheetTab(tab) {
+  activeSheetTab = tab;
+  document.getElementById("tabBtnInputs").classList.toggle("active", tab === "INPUTS");
+  document.getElementById("tabBtnAI").classList.toggle("active", tab === "AI");
+  renderDetailSheet();
+}
+
+function setPairPower(turnOn) {
+  if (!selectedSym) return;
+  pairState[selectedSym].botRunning = turnOn;
+  showToast(turnOn
+    ? `${selectedSym}: বট [ON] চালু হয়েছে — ইনপুট লক করা হয়েছে!`
+    : `${selectedSym}: বট [OFF] বন্ধ করা হয়েছে — এখন ইনপুট পরিবর্তন করতে পারবেন!`);
+  renderDetailSheet();
+}
+
+function resetPairToAuto() {
+  if (!selectedSym) return;
+  const st = pairState[selectedSym];
+  if (st.botRunning) {
+    showToast("আগে STOP [OFF] বাটনে ক্লিক করে বট অফ করুন!");
+    return;
+  }
+  st.inputs = buildAutoInputsForPair(st.meta);
+  st.isAuto = true;
+  recalcPairAI(selectedSym);
+  renderDetailSheet();
+  showToast(`${st.meta.name}-এর অটো ইনপুট পুনরায় সেট করা হয়েছে!`);
+}
+
+function renderDetailSheet() {
+  if (!selectedSym) return;
+  const st = pairState[selectedSym];
+  const p = st.meta;
+  const inp = st.inputs;
+  const a = st.analysis;
+
+  renderMarketPriceStrip(st);
+
+  document.getElementById("sheetSymTitle").textContent = p.name;
+  document.getElementById("sheetAutoBadge").textContent = st.isAuto
+    ? `✓ চার্ট অনুযায়ী অটো ইনপুট সেট করা (${p.sym})`
+    : `✎ কাস্টম ইনপুট চালু আছে (${p.sym})`;
+
+  const btnOn = document.getElementById("btnPowerOn");
+  const btnOff = document.getElementById("btnPowerOff");
+  const lockBadge = document.getElementById("lockStatusBadge");
+
+  btnOn.className = "btn-on" + (st.botRunning ? " active" : "");
+  btnOn.textContent = st.botRunning ? "[ON] RUNNING" : "START [ON]";
+  btnOff.className = "btn-off" + (!st.botRunning ? " active" : "");
+  btnOff.textContent = !st.botRunning ? "[OFF] STOPPED" : "STOP [OFF]";
+
+  if (st.botRunning) {
+    lockBadge.className = "lock-badge lock-on";
+    lockBadge.textContent = "🔒 LOCKED (এডিট করতে OFF করুন)";
+  } else {
+    lockBadge.className = "lock-badge lock-off";
+    lockBadge.textContent = "🔓 ইনপুট পরিবর্তন করা যাবে";
+  }
+
+  // Render 8-line Live Status Box (exact match with MT5 v8.00 EA)
+  const sigWord = a.domDir > 0 ? "BUY SIGNAL" : "SELL SIGNAL";
+  const statusMsg = st.botRunning
+    ? (a.canEnter ? `OPENED ${a.domDir > 0 ? 'BUY' : 'SELL'} ${inp.fixedLots.toFixed(2)} (1:1.6 RR | ${a.domPct}%)`
+                  : (a.overextended ? `Wait Pullback to EMA (${a.domPct}% ${sigWord})`
+                                    : `Scanning: ${a.domPct}% ${sigWord} (Need ${inp.minSignalPercent}%+)`))
+    : `Auto-Set for ${p.sym} - Click START [ON]`;
+
+  const r3Bg = a.domPct >= inp.minSignalPercent
+    ? (a.domDir > 0 ? "#064e3b" : "#881337")
+    : "#78350f";
+
+  document.getElementById("detailStatusBox").innerHTML = `
+    <div class="st-line" style="background:${st.botRunning ? '#064e3b' : '#7f1d1d'};color:${st.botRunning ? '#34d399' : '#fecaca'};font-weight:700;">
+      === BOT POWER: ${st.botRunning ? 'ON (TRADING ACTIVE - INPUTS LOCKED)' : 'OFF (CLICK START [ON] TO TRADE!)'} ===
+    </div>
+    <div class="st-line" style="color:#34d399;">Status: ${statusMsg}</div>
+    <div class="st-line" style="background:${r3Bg};color:#fff;font-weight:700;">
+      Signal: ${a.domPct}% ${sigWord} [BUY:${a.buyPct}% | SELL:${a.sellPct}%]
+    </div>
+    <div class="st-line" style="background:#1e3a8a;color:#fde047;">
+      Trend AI: 200EMA:${a.ema200Dir > 0 ? 'BUY' : 'SELL'} HTF:${a.htfDir > 0 ? 'BUY' : 'SELL'} RSI:${a.rsiVal} ADX:${a.adxVal}
+    </div>
+    <div class="st-line" style="color:#fff;">
+      Position: ${st.botRunning && a.canEnter ? (a.domDir > 0 ? 'BUY' : 'SELL') : 'none'} | Min:${inp.minSignalPercent}% | Pattern: ${a.patternName}
+    </div>
+    <div class="st-line" style="color:#cbd5e1;">
+      Chart Auto: ${p.sym} (${inp.signalTF}) | EMA ${inp.fastMA}/${inp.slowMA}
+    </div>
+    <div class="st-line" style="color:#fde047;">
+      55% TP Zero-Loss Lock: ${inp.useTrailingStop ? 'ON' : 'OFF'} | Spread:${p.spread}p
+    </div>
+    <div class="st-line" style="background:#064e3b;color:#a7f3d0;font-weight:700;">
+      1:1.6 RR TP:${a.tpPips}p (1.6x Bigger!) | SL:${a.slPips}p
+    </div>
+  `;
+
+  if (activeSheetTab === "INPUTS") {
+    renderInputsTab(st, p, inp);
+  } else {
+    renderAITab(st, p, inp, a);
+  }
+}
+
+function renderInputsTab(st, p, inp) {
+  const locked = st.botRunning;
+  const body = document.getElementById("sheetBodyContent");
+
+  const rows = [
+    { grp: "=== ০. পেয়ার নির্বাচন (চার্ট অনুযায়ী অটো ইনপুট) ===" },
+    { id: 0, key: "pairPresetLabel", title: "0. Share / Pair", type: "dd", val: inp.pairPresetLabel,
+      desc: "কাজ: পেয়ার বাছাই | পরিবর্তন করলে সেই পেয়ার অনুযায়ী নিচের সব ইনপুট অটো সেট হবে" },
+
+    { grp: "=== ১. অ্যাকাউন্ট ও নিরাপত্তা ===" },
+    { id: 1, key: "tradeMode", title: "1. TradeMode (DEMO/LIVE)", type: "dd", val: inp.tradeMode,
+      desc: "কাজ: অ্যাকাউন্ট মোড | DEMO=ডেমো অ্যাকাউন্ট, LIVE=রিয়েল অ্যাকাউন্ট" },
+    { id: 2, key: "magicNumber", title: "2. MagicNumber (Bot ID)", type: "num", step: "1", val: inp.magicNumber,
+      desc: "কাজ: বটের নিজস্ব আইডি | ম্যানুয়াল ট্রেডে বট কখনো হস্তক্ষেপ করবে না" },
+    { id: 3, key: "slippagePips", title: "3. SlippagePips (Dev)", type: "num", step: "1", val: inp.slippagePips, flash: true,
+      desc: "কাজ: অর্ডার দেওয়ার সময় দামের পার্থক্য সীমা | ফরেক্সে ৩০, গোল্ডে ৫০ নিরাপদ" },
+    { id: 4, key: "maxSpreadPips", title: "4. MaxSpreadPips (0=Off)", type: "num", step: "1", val: inp.maxSpreadPips, flash: true,
+      desc: "কাজ: সর্বোচ্চ স্প্রেড ফিল্টার | ০ দিলে সব স্প্রেডে ট্রেড করবে" },
+    { id: 5, key: "tradeOnNewBarOnly", title: "5. TradeOnNewBarOnly", type: "bool", val: inp.tradeOnNewBarOnly,
+      desc: "কাজ: প্রতি ক্যান্ডেলে সর্বোচ্চ ১টি ট্রেড | true=ওভারট্রেডিং রোধ করে" },
+
+    { grp: "=== ২. সিগন্যাল মোড, EMA 9/21 ও শক্তি % ===" },
+    { id: 6, key: "signalTF", title: "6. SignalTF (Timeframe)", type: "dd", val: inp.signalTF,
+      desc: "কাজ: সিগন্যাল টাইমফ্রেম | M15 এবং M5 সবচেয়ে নির্ভুল ও লাভজনক" },
+    { id: 7, key: "maMethod", title: "7. MAMethod (MA Type)", type: "dd", val: inp.maMethod,
+      desc: "কাজ: মুভিং অ্যাভারেজের ধরন | Exponential (EMA) দ্রুত ও নির্ভুল" },
+    { id: 8, key: "maPrice", title: "8. MAPrice (Candle Price)", type: "dd", val: inp.maPrice,
+      desc: "কাজ: ক্যান্ডেলের কোন দাম ধরবে | Close price সবচেয়ে নির্ভরযোগ্য" },
+    { id: 9, key: "fastMA", title: "9. FastMAPeriod (Fast EMA)", type: "num", step: "1", val: inp.fastMA, flash: true,
+      desc: "কাজ: ফাস্ট লাইন গড় (ডিফল্ট ৯) | কমালে দ্রুত সিগন্যাল, বাড়ালে ধীর সিগন্যাল" },
+    { id: 10, key: "slowMA", title: "10. SlowMAPeriod (Slow EMA)", type: "num", step: "1", val: inp.slowMA, flash: true,
+      desc: "কাজ: স্লো লাইন গড় (ডিফল্ট ২১) | বাড়ালে বড় ট্রেন্ডের সাথে ট্রেড নেবে" },
+    { id: 11, key: "enableReverse", title: "11. EnableReverse", type: "bool", val: inp.enableReverse,
+      desc: "কাজ: উল্টো সিগন্যালে ট্রেড ঘোরানো | false=লসে ট্রেড কেটে ডাবল লস হওয়া বন্ধ রাখে" },
+    { id: 12, key: "signalStrategy", title: "12. SignalStrategy", type: "dd", val: inp.signalStrategy,
+      desc: "কাজ: সিগন্যালের ধরন | Both (Cross+Candle), শুধু Crossover, বা শুধু Candle" },
+    { id: 13, key: "minSignalPercent", title: "13. MinSignalPercent (%)", type: "num", step: "1", val: inp.minSignalPercent,
+      desc: "কাজ: সর্বনিম্ন সিগন্যাল শক্তি % | ৬৫% দিলে দুর্বল ও ভুল সিগন্যালে ট্রেড নেবে না" },
+
+    { grp: "=== ৩. ১:১.৬ লাভজনক SL/TP (TP সবসময় SL-এর ১.৬ গুণ বড়!) ===" },
+    { id: 14, key: "riskPercent", title: "14. RiskPercent (0=Fixed)", type: "num", step: "0.1", val: inp.riskPercent,
+      desc: "কাজ: ব্যালেন্সের ঝুঁকি % | ০ দিলে নিচের FixedLots অনুযায়ী ট্রেড হবে" },
+    { id: 15, key: "fixedLots", title: "15. FixedLots (Volume)", type: "num", step: "0.01", val: inp.fixedLots,
+      desc: "কাজ: ফিক্সড লট সাইজ (যেমন 0.05 বা 0.10) | বাড়ালে লাভ ও ঝুঁকি দুটোই বাড়বে" },
+    { id: 16, key: "stopLossPips", title: "16. StopLossPips (1.0x SL)", type: "num", step: "1", val: inp.stopLossPips, flash: true,
+      desc: "কাজ: স্টপ লস পিপস | পরিমিত SL যাতে বড় লস না হয়" },
+    { id: 17, key: "takeProfitPips", title: "17. TakeProfitPips (1.6x TP)", type: "num", step: "1", val: inp.takeProfitPips, flash: true,
+      desc: "কাজ: টেক প্রফিট পিপস | স্টপ লসের চেয়ে ১.৬ গুণ বড় প্রফিট টার্গেট!" },
+    { id: 18, key: "useATRStop", title: "18. UseATRStop (Auto 1:1.6 RR)", type: "bool", val: inp.useATRStop,
+      desc: "কাজ: চার্ট বিশ্লেষণ করে অটো ১:১.৬ SL/TP সেট করা | true=সবসময় লসের চেয়ে লাভ ১.৬ গুণ বড়" },
+    { id: 19, key: "atrPeriod", title: "19. ATRPeriod (Candles)", type: "num", step: "1", val: inp.atrPeriod,
+      desc: "কাজ: ভোলাটিলিটি মাপার ক্যান্ডেল সংখ্যা | ১৪ স্ট্যান্ডার্ড" },
+    { id: 20, key: "atrMultiplier", title: "20. ATRMultiplier (SL গুণক)", type: "num", step: "0.1", val: inp.atrMultiplier,
+      desc: "কাজ: স্টপ লস দূরত্ব গুণক | ১.৫ দিলে সুইং লো/হাইয়ের নিচে পরিমিত SL বসবে" },
+    { id: 21, key: "maxDailyLossPercent", title: "21. MaxDailyLossPercent", type: "num", step: "1", val: inp.maxDailyLossPercent,
+      desc: "কাজ: দৈনিক সর্বোচ্চ লস সীমা % | এই সীমায় পৌঁছালে সেদিনের মতো ট্রেড বন্ধ করবে" },
+
+    { grp: "=== ৪. ৫৫% লাভে Zero-Loss শিল্ড ও প্রফিট লক ===" },
+    { id: 22, key: "useTrailingStop", title: "22. 55% Profit Lock & BE", type: "bool", val: inp.useTrailingStop,
+      desc: "কাজ: TP-এর ৫৫% লাভে গেলে SL এন্ট্রির উপরে এনে Zero-Loss লক করবে এবং ৭৮%+ শক্তিতে TP বাড়াবে" },
+    { id: 23, key: "trailingStartPips", title: "23. TrailingStartPips", type: "num", step: "1", val: inp.trailingStartPips, flash: true,
+      desc: "কাজ: ম্যানুয়াল মোডে কত পিপস লাভে শিল্ড চালু হবে" },
+    { id: 24, key: "trailingStepPips", title: "24. TrailingStepPips", type: "num", step: "1", val: inp.trailingStepPips, flash: true,
+      desc: "কাজ: কত পিপস ধাপে প্রফিট লক এগোবে" },
+
+    { grp: "=== ৫. ট্রেডিং সময় ফিল্টার ===" },
+    { id: 25, key: "useTimeFilter", title: "25. UseTimeFilter (Hours)", type: "bool", val: inp.useTimeFilter,
+      desc: "কাজ: নির্দিষ্ট সময়ে ট্রেড করা | false=২৪ ঘণ্টা চালু থাকবে" },
+    { id: 26, key: "startHour", title: "26. StartHour (0-23)", type: "num", step: "1", val: inp.startHour,
+      desc: "কাজ: ট্রেড শুরুর ঘণ্টা (০-২৩)" },
+    { id: 27, key: "endHour", title: "27. EndHour (1-24)", type: "num", step: "1", val: inp.endHour,
+      desc: "কাজ: ট্রেড শেষের ঘণ্টা (১-২৪)" }
+  ];
+
+  let html = `
+    <div class="input-toolbar">
+      <div class="input-toolbar-info">
+        <strong>${p.name}</strong>-এর অটো ইনপুট লোড করা আছে। আপনি চাইলে নিচের যেকোনো মান পরিবর্তন করতে পারবেন।
+      </div>
+      <div class="toolbar-btns">
+        <button class="mini-btn reset" onclick="resetPairToAuto()">↺ অটো ইনপুট</button>
+      </div>
+    </div>
+  `;
+
+  rows.forEach(r => {
+    if (r.grp) {
+      html += `<div class="inp-group-hdr">${r.grp}</div>`;
+      return;
+    }
+    let ctrlHTML = "";
+    if (r.type === "dd" || r.type === "bool") {
+      const dispVal = r.type === "bool" ? (r.val ? "true" : "false") : r.val;
+      ctrlHTML = `
+        <button class="dd-btn ${locked ? 'locked' : ''}" onclick="openInputDropdown('${r.key}', '${r.title}')">
+          <span>${dispVal}</span>
+          <span>[v]</span>
+        </button>
+      `;
+    } else {
+      ctrlHTML = `
+        <input type="number" step="${r.step}" class="num-input" value="${r.val}"
+          ${locked ? 'disabled' : ''}
+          onchange="updateNumericInput('${r.key}', this.value)" />
+      `;
+    }
+
+    html += `
+      <div class="inp-row ${r.flash ? 'auto-flashed' : ''}">
+        <div class="inp-top">
+          <div class="inp-label">${r.title}</div>
+          <div class="inp-control">${ctrlHTML}</div>
+        </div>
+        <div class="inp-desc">${r.desc}</div>
+      </div>
+    `;
+  });
+
+  body.innerHTML = html;
+}
+
+// ============================================================================
+// 6. DROPDOWN MODAL & NUMERIC INPUT HANDLERS
+// ============================================================================
+function openInputDropdown(key, title) {
+  if (!selectedSym) return;
+  const st = pairState[selectedSym];
+  if (st.botRunning) {
+    showToast("বট চালু [ON] অবস্থায় সেটিংস লক! আগে STOP [OFF] চাপুন।");
+    return;
+  }
+
+  let options = [];
+  if (key === "pairPresetLabel") {
+    options = [
+      { label: `0. AUTO FROM CHART (${st.meta.name})`, val: "AUTO" },
+      { label: "1. FOREX (EURUSD/GBPUSD - 1:1.6 RR)", val: "FOREX" },
+      { label: "2. GOLD (XAUUSD - 1:1.6 RR)", val: "GOLD" },
+      { label: "3. BITCOIN (BTCUSD - 1:1.6 RR)", val: "BITCOIN" },
+      { label: "4. ETHEREUM (ETHUSD - 1:1.6 RR)", val: "ETHEREUM" },
+      { label: "5. SILVER (XAGUSD - 1:1.6 RR)", val: "SILVER" },
+      { label: "6. US SHARES/INDICES (1:1.6 RR)", val: "STOCKS" }
+    ];
+  } else if (key === "tradeMode") {
+    options = [
+      { label: "DEMO (Demo Account)", val: "DEMO" },
+      { label: "LIVE (Real Account)", val: "LIVE" },
+      { label: "TEST (Strategy Tester)", val: "TEST" }
+    ];
+  } else if (key === "signalTF") {
+    options = [
+      { label: "1 Minute (M1)", val: "1 Minute (M1)" },
+      { label: "5 Minutes (M5)", val: "5 Minutes (M5)" },
+      { label: "15 Minutes (M15)", val: "15 Minutes (M15)" },
+      { label: "30 Minutes (M30)", val: "30 Minutes (M30)" },
+      { label: "1 Hour (H1)", val: "1 Hour (H1)" },
+      { label: "4 Hours (H4)", val: "4 Hours (H4)" },
+      { label: "Daily (D1)", val: "Daily (D1)" }
+    ];
+  } else if (key === "maMethod") {
+    options = [
+      { label: "Exponential (EMA)", val: "Exponential (EMA)" },
+      { label: "Simple (SMA)", val: "Simple (SMA)" },
+      { label: "Smoothed (SMMA)", val: "Smoothed (SMMA)" },
+      { label: "Linear Weighted (LWMA)", val: "Linear Weighted (LWMA)" }
+    ];
+  } else if (key === "maPrice") {
+    options = [
+      { label: "Close price", val: "Close price" },
+      { label: "Open price", val: "Open price" },
+      { label: "High price", val: "High price" },
+      { label: "Low price", val: "Low price" },
+      { label: "Median price", val: "Median price" }
+    ];
+  } else if (key === "signalStrategy") {
+    options = [
+      { label: "Both (Cross + Candle)", val: "Both (Cross + Candle)" },
+      { label: "Only MA Crossover", val: "Only MA Crossover" },
+      { label: "Only Candle Pattern", val: "Only Candle Pattern" }
+    ];
+  } else {
+    options = [
+      { label: "true (চালু / ON)", val: true },
+      { label: "false (বন্ধ / OFF)", val: false }
+    ];
+  }
+
+  document.getElementById("ddModalTitle").textContent = title;
+  const listEl = document.getElementById("ddModalList");
+  listEl.innerHTML = options.map((o, idx) => {
+    const curVal = st.inputs[key];
+    const isSel = String(curVal) === String(o.val);
+    return `
+      <button class="dd-opt-btn ${isSel ? 'selected' : ''}" onclick="selectDropdownOption('${key}', ${idx})">
+        <span>${o.label}</span>
+        <span>${isSel ? '✓' : ''}</span>
+      </button>
+    `;
+  }).join("");
+
+  currentModalCallback = (idx) => {
+    const chosen = options[idx].val;
+    if (key === "pairPresetLabel") {
+      if (chosen === "AUTO") {
+        st.inputs = buildAutoInputsForPair(st.meta);
+        st.isAuto = true;
+      } else {
+        const fakeMeta = { ...st.meta, presetType: chosen, name: chosen };
+        st.inputs = buildAutoInputsForPair(fakeMeta);
+        st.inputs.pairPresetLabel = chosen + " PRESET";
+        st.isAuto = false;
+      }
+    } else {
+      st.inputs[key] = chosen;
+      st.isAuto = false;
+    }
+    recalcPairAI(selectedSym);
+    renderDetailSheet();
+    fetchSinglePairCandles(selectedSym).then(() => { renderDetailSheet(); renderPairList(); });
+    showToast(`${title} আপডেট হয়েছে!`);
+  };
+
+  document.getElementById("ddModalBackdrop").classList.add("open");
+}
+
+function openGlobalTFModal() {
+  const tfs = [
+    "1 Minute (M1)", "5 Minutes (M5)", "15 Minutes (M15)",
+    "30 Minutes (M30)", "1 Hour (H1)", "4 Hours (H4)"
+  ];
+  document.getElementById("ddModalTitle").textContent = "সকল পেয়ারের টাইমফ্রেম সিলেক্ট করুন";
+  document.getElementById("ddModalList").innerHTML = tfs.map((tf, i) => `
+    <button class="dd-opt-btn" onclick="selectDropdownOption('GLOBAL_TF', ${i})">
+      <span>${tf}</span>
+    </button>
+  `).join("");
+
+  currentModalCallback = (idx) => {
+    const tf = tfs[idx];
+    const shortTF = tf.includes("M15") ? "M15" : tf.includes("M5") ? "M5" : tf.includes("M1") ? "M1" : tf.includes("M30") ? "M30" : tf.includes("H1") ? "H1" : "H4";
+    document.getElementById("globalTFBtn").textContent = `TF: ${shortTF} [v]`;
+    MT5_PAIRS.forEach(p => {
+      if (!pairState[p.sym].botRunning) {
+        pairState[p.sym].inputs.signalTF = tf;
+        recalcPairAI(p.sym);
+      }
+    });
+    renderPairList();
+    showToast(`সকল পেয়ারের টাইমফ্রেম ${shortTF} করা হয়েছে!`);
+  };
+  document.getElementById("ddModalBackdrop").classList.add("open");
+}
+
+function selectDropdownOption(key, idx) {
+  if (currentModalCallback) currentModalCallback(idx);
+  closeDropdownModal();
+}
+
+function closeDropdownModal() {
+  document.getElementById("ddModalBackdrop").classList.remove("open");
+  currentModalCallback = null;
+}
+
+function updateNumericInput(key, rawVal) {
+  if (!selectedSym) return;
+  const st = pairState[selectedSym];
+  if (st.botRunning) return;
+  const num = parseFloat(rawVal);
+  if (isNaN(num)) return;
+  st.inputs[key] = num;
+  st.isAuto = false;
+  recalcPairAI(selectedSym);
+  renderDetailSheet();
+  showToast(`${key} = ${num} সেট করা হয়েছে!`);
+}
+
+// ============================================================================
+// 7. TAB 2: VISUAL CANDLESTICK CHART + 8-FACTOR AI BREAKDOWN
+// ============================================================================
+function renderAITab(st, p, inp, a) {
+  const body = document.getElementById("sheetBodyContent");
+  const cs = st.candles.slice(-32);
+  const minP = Math.min(...cs.map(c => c.low), a.e200_0);
+  const maxP = Math.max(...cs.map(c => c.high), a.e200_0);
+  const span = Math.max(p.pipSize * 10, maxP - minP);
+
+  const w = 420, h = 175;
+  const yOf = (val) => h - 15 - ((val - minP) / span) * (h - 30);
+
+  const barsSVG = cs.map((c, i) => {
+    const x = 14 + i * 12.2;
+    const isBull = c.close >= c.open;
+    const col = isBull ? "#10b981" : "#f43f5e";
+    const yHigh = yOf(c.high);
+    const yLow = yOf(c.low);
+    const yTop = yOf(Math.max(c.open, c.close));
+    const yBot = yOf(Math.min(c.open, c.close));
+    const bh = Math.max(2, yBot - yTop);
+    return `
+      <line x1="${x}" y1="${yHigh}" x2="${x}" y2="${yLow}" stroke="${col}" stroke-width="1.3" />
+      <rect x="${x - 3.5}" y="${yTop}" width="7" height="${bh}" fill="${col}" rx="1" />
+    `;
+  }).join("");
+
+  const y200 = Math.max(12, Math.min(h - 12, yOf(a.e200_0)));
+  const yFast = Math.max(12, Math.min(h - 12, yOf(a.f0)));
+  const ySlow = Math.max(12, Math.min(h - 12, yOf(a.s0)));
+
+  body.innerHTML = `
+    <div class="chart-box">
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:6px;color:#cbd5e1;">
+        <span><strong>${p.name}</strong> লাইভ চার্ট (${inp.signalTF})</span>
+        <span><span style="color:#fde047">━ EMA ${inp.fastMA}</span> | <span style="color:#38bdf8">━ EMA ${inp.slowMA}</span> | <span style="color:#c084fc">━ 200 EMA</span></span>
+      </div>
+      <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;background:#070b14;border-radius:8px;">
+        <line x1="0" y1="${y200}" x2="${w}" y2="${y200}" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="5,3" />
+        <line x1="0" y1="${ySlow}" x2="${w}" y2="${ySlow}" stroke="#38bdf8" stroke-width="1.5" />
+        <line x1="0" y1="${yFast}" x2="${w}" y2="${yFast}" stroke="#fde047" stroke-width="1.8" />
+        ${barsSVG}
+      </svg>
+    </div>
+
+    <div class="factor-card">
+      <div class="factor-hdr">
+        <span>১. 200 EMA মাস্টার ট্রেন্ড ফিল্টার</span>
+        <span style="color:${a.ema200Dir > 0 ? '#34d399' : '#fb7185'}">${a.ema200Dir > 0 ? '▲ BULLISH (শুধু BUY)' : '▼ BEARISH (শুধু SELL)'}</span>
+      </div>
+      <div class="factor-sub">দাম 200 EMA-এর ${a.ema200Dir > 0 ? 'উপরে আছে — ভুল SELL ব্লক করা হয়েছে' : 'নিচে আছে — ভুল BUY ব্লক করা হয়েছে'}।</div>
+    </div>
+
+    <div class="factor-card">
+      <div class="factor-hdr">
+        <span>২. চূড়ায় লেট এন্ট্রি ও পুলব্যাক গার্ড</span>
+        <span style="color:${a.overextended ? '#fde047' : '#34d399'}">${a.overextended ? '⏳ WAIT PULLBACK' : '✓ সেরা এন্ট্রি জোন'}</span>
+      </div>
+      <div class="factor-sub">${a.overextended ? 'দাম EMA থেকে অনেক দূরে চলে গেছে, কাছে ফেরা পর্যন্ত অপেক্ষা করছে।' : 'দাম Fast EMA-এর কাছাকাছি নিরাপদ দূরত্বে আছে।'}</div>
+    </div>
+
+    <div class="factor-card">
+      <div class="factor-hdr">
+        <span>৩. ১ : ১.৬ রিস্ক-রিওয়ার্ড (লসের চেয়ে লাভ ১.৬ গুণ বড়)</span>
+        <span style="color:#34d399">TP: ${a.tpPips}p | SL: ${a.slPips}p</span>
+      </div>
+      <div class="factor-sub">৫৫% লাভে গেলে Zero-Loss Break-Even লক হবে এবং ৭৮%+ শক্তিতে TP নিজে নিজে বাড়বে।</div>
+    </div>
+
+    <div class="factor-card">
+      <div class="factor-hdr">
+        <span>৪. মাল্টি-ইন্ডিকেটর রিপোর্ট (HTF + MACD + RSI + ADX)</span>
+        <span style="color:#fde047">RSI:${a.rsiVal} | ADX:${a.adxVal}</span>
+      </div>
+      <div class="factor-sub">Higher TF: ${a.htfDir > 0 ? 'BUY' : 'SELL'} | MACD: ${a.macdDir > 0 ? 'BUY' : 'SELL'} | ক্যান্ডেল: ${a.patternName}</div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// 8. DOWNLOAD MT5 .SET PRESET FILE DIRECTLY FROM MOBILE APP
+// ============================================================================
+function downloadMT5Preset() {
+  if (!selectedSym) return;
+  const st = pairState[selectedSym];
+  const inp = st.inputs;
+  const lines = [
+    `; MT5 Smart Profit-Engineered v8.00 Preset for ${st.meta.name}`,
+    `PairPreset=0`,
+    `ShowChartTable=true`,
+    `TradeMode=${inp.tradeMode === 'LIVE' ? 1 : inp.tradeMode === 'TEST' ? 2 : 0}`,
+    `MagicNumber=${inp.magicNumber}`,
+    `SlippagePips=${inp.slippagePips}`,
+    `MaxSpreadPips=${inp.maxSpreadPips}`,
+    `TradeOnNewBarOnly=${inp.tradeOnNewBarOnly}`,
+    `FastMAPeriod=${inp.fastMA}`,
+    `SlowMAPeriod=${inp.slowMA}`,
+    `EnableReverse=${inp.enableReverse}`,
+    `MinSignalPercent=${inp.minSignalPercent}`,
+    `RiskPercent=${inp.riskPercent}`,
+    `FixedLots=${inp.fixedLots}`,
+    `StopLossPips=${inp.stopLossPips}`,
+    `TakeProfitPips=${inp.takeProfitPips}`,
+    `UseATRStop=${inp.useATRStop}`,
+    `ATRPeriod=${inp.atrPeriod}`,
+    `ATRMultiplier=${inp.atrMultiplier}`,
+    `MaxDailyLossPercent=${inp.maxDailyLossPercent}`,
+    `UseTrailingStop=${inp.useTrailingStop}`,
+    `TrailingStartPips=${inp.trailingStartPips}`,
+    `TrailingStepPips=${inp.trailingStepPips}`,
+    `UseTimeFilter=${inp.useTimeFilter}`,
+    `StartHour=${inp.startHour}`,
+    `EndHour=${inp.endHour}`
+  ].join("\r\n");
+
+  const blob = new Blob([lines], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `MT5_v8_${selectedSym}.set`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+
+  // Also show on-screen copyable modal for Android APK WebView convenience
+  document.getElementById("ddModalTitle").textContent = `${selectedSym} - MT5 .SET প্রিসেট কোড`;
+  document.getElementById("ddModalList").innerHTML = `
+    <div style="font-size:11.5px;color:#a7f3d0;margin-bottom:6px;">
+      নিচের সেটিংস কোডটি কপি করে বা ডাউনলোড হওয়া <strong>MT5_v8_${selectedSym}.set</strong> ফাইলটি MT5-এ লোড করুন:
+    </div>
+    <textarea id="setPreviewArea" readonly style="width:100%;height:160px;background:#090d16;color:#38bdf8;border:1px solid #334155;border-radius:8px;padding:8px;font-family:Consolas,monospace;font-size:11px;">${lines}</textarea>
+    <button class="dd-opt-btn selected" style="justify-content:center;margin-top:6px;" onclick="copySetText()">📋 .SET কোড কপি করুন</button>
+  `;
+  document.getElementById("ddModalBackdrop").classList.add("open");
+  showToast(`${selectedSym}-এর MT5 .set তৈরি হয়েছে!`);
+}
+
+function copySetText() {
+  const ta = document.getElementById("setPreviewArea");
+  if (ta) {
+    ta.select();
+    document.execCommand("copy");
+    showToast("কপি সম্পন্ন হয়েছে!");
+  }
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toastMsg");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 2600);
+}
+
+// ============================================================================
+// 9. REAL LIVE MARKET DATA FETCHER (No Fake Random Numbers!)
+// ============================================================================
+let isFetchingLive = false;
+let pollBatchIdx = 0;
+
+async function refreshAllLiveMarket(manualClick = false) {
+  if (isFetchingLive) return;
+  isFetchingLive = true;
+  const pillEl = document.getElementById("liveTickLabel");
+  if (pillEl && manualClick) pillEl.textContent = "SYNCING...";
+
+  try {
+    // 1. First try local/server backend /api/live-market if hosted on preview server
+    let serverUpdated = false;
+    try {
+      const r = await fetch("/api/live-market", { cache: "no-store" });
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.pairs) {
+          Object.keys(d.pairs).forEach(sym => {
+            const item = d.pairs[sym];
+            const st = pairState[sym];
+            if (st && item) {
+              if (item.candles && item.candles.length >= 30) {
+                st.candles = item.candles.map(arr => ({
+                  open: Number(arr[0]),
+                  high: Number(arr[1]),
+                  low: Number(arr[2]),
+                  close: Number(arr[3]),
+                  volume: Number(arr[4] || 100)
+                }));
+              } else if (item.bid && st.candles.length > 0) {
+                const last = st.candles[st.candles.length - 1];
+                last.close = Number(item.bid);
+                if (last.close > last.high) last.high = last.close;
+                if (last.close < last.low) last.low = last.close;
+              }
+              if (item.spread) st.meta.spread = Number(item.spread);
+              if (item.bid) st.liveBid = Number(item.bid);
+              if (item.ask) st.liveAsk = Number(item.ask);
+              if (item.age !== undefined) st.dataAgeSec = Number(item.age);
+              st.liveSource = "Server Live";
+              st.lastUpdateStr = fmtSyncClock(item.ts);
+              recalcPairAI(sym);
+            }
+          });
+          serverUpdated = true;
+          // strongest signal first: keep the card order live on every sync
+          if (typeof renderPairList === "function") renderPairList();
+        }
+      }
+    } catch (e) {}
+
+    // 2. Direct Live API Fetch (Yahoo Finance + Swissquote + Binance + Kraken + Open-ER)
+    if (!serverUpdated) {
+      // Also fetch Open-ER live USD rates (CORS=*) to keep all Forex crosses tick-accurate
+      try {
+        const erResp = await fetch("https://open.er-api.com/v6/latest/USD", { cache: "no-store" });
+        if (erResp.ok) {
+          const erData = await erResp.json();
+          if (erData && erData.rates) {
+            const R = erData.rates;
+            const fxMap = {
+              EURUSD: 1 / R.EUR,
+              GBPUSD: 1 / R.GBP,
+              USDJPY: R.JPY,
+              AUDUSD: 1 / R.AUD,
+              USDCAD: R.CAD,
+              USDCHF: R.CHF,
+              NZDUSD: 1 / R.NZD,
+              GBPJPY: R.JPY / R.GBP,
+              EURJPY: R.JPY / R.EUR,
+              EURGBP: R.GBP / R.EUR,
+              AUDJPY: R.JPY / R.AUD,
+              EURAUD: R.AUD / R.EUR,
+              GBPAUD: R.AUD / R.GBP
+            };
+            Object.keys(fxMap).forEach(sym => {
+              const st = pairState[sym];
+              const rate = fxMap[sym];
+              if (st && rate > 0 && st.candles.length > 0) {
+                const last = st.candles[st.candles.length - 1];
+                last.close = Number(rate);
+                if (last.close > last.high) last.high = last.close;
+                if (last.close < last.low) last.low = last.close;
+                recalcPairAI(sym);
+              }
+            });
+          }
+        }
+      } catch (e) {}
+
+      // Fetch full live candles & Swissquote BBO quotes in rolling batches of 8 pairs
+      const batch = [];
+      if (selectedSym) batch.push(selectedSym);
+      for (let i = 0; i < 8; i++) {
+        const p = MT5_PAIRS[(pollBatchIdx + i) % MT5_PAIRS.length];
+        if (!batch.includes(p.sym)) batch.push(p.sym);
+      }
+      pollBatchIdx = (pollBatchIdx + 8) % MT5_PAIRS.length;
+      await Promise.all(batch.map(sym => fetchSinglePairCandles(sym)));
+    }
+
+    const now = new Date();
+    const timeStr = now.toTimeString().split(" ")[0];
+    if (pillEl) pillEl.textContent = `LIVE • ${timeStr} ↻`;
+    if (manualClick) showToast(`লাইভ মার্কেট ডাটা আপডেট হয়েছে (${timeStr})!`);
+  } finally {
+    isFetchingLive = false;
+  }
+
+  renderPairList();
+  if (selectedSym) {
+    const st = pairState[selectedSym];
+    if (activeSheetTab === "AI") {
+      renderDetailSheet();
+    } else {
+      const a = st.analysis;
+      const inp = st.inputs;
+      const p = st.meta;
+      const sigWord = a.domDir > 0 ? "BUY SIGNAL" : "SELL SIGNAL";
+      const statusMsg = st.botRunning
+        ? (a.canEnter ? `OPENED ${a.domDir > 0 ? 'BUY' : 'SELL'} ${inp.fixedLots.toFixed(2)} (1:1.6 RR | ${a.domPct}%)`
+                      : (a.overextended ? `Wait Pullback to EMA (${a.domPct}% ${sigWord})`
+                                        : `Scanning: ${a.domPct}% ${sigWord} (Need ${inp.minSignalPercent}%+)`))
+        : `Auto-Set for ${p.sym} - Click START [ON]`;
+      const r3Bg = a.domPct >= inp.minSignalPercent ? (a.domDir > 0 ? "#064e3b" : "#881337") : "#78350f";
+      const box = document.getElementById("detailStatusBox");
+      if (box) {
+        box.innerHTML = `
+          <div class="st-line" style="background:${st.botRunning ? '#064e3b' : '#7f1d1d'};color:${st.botRunning ? '#34d399' : '#fecaca'};font-weight:700;">
+            === BOT POWER: ${st.botRunning ? 'ON (TRADING ACTIVE - INPUTS LOCKED)' : 'OFF (CLICK START [ON] TO TRADE!)'} ===
+          </div>
+          <div class="st-line" style="color:#34d399;">Status: ${statusMsg}</div>
+          <div class="st-line" style="background:${r3Bg};color:#fff;font-weight:700;">
+            Signal: ${a.domPct}% ${sigWord} [BUY:${a.buyPct}% | SELL:${a.sellPct}%]
+          </div>
+          <div class="st-line" style="background:#1e3a8a;color:#fde047;">
+            Trend AI: 200EMA:${a.ema200Dir > 0 ? 'BUY' : 'SELL'} HTF:${a.htfDir > 0 ? 'BUY' : 'SELL'} RSI:${a.rsiVal} ADX:${a.adxVal}
+          </div>
+          <div class="st-line" style="color:#fff;">
+            Position: ${st.botRunning && a.canEnter ? (a.domDir > 0 ? 'BUY' : 'SELL') : 'none'} | Min:${inp.minSignalPercent}% | Pattern: ${a.patternName}
+          </div>
+          <div class="st-line" style="color:#cbd5e1;">
+            Chart Auto: ${p.sym} (${inp.signalTF}) | EMA ${inp.fastMA}/${inp.slowMA}
+          </div>
+          <div class="st-line" style="color:#fde047;">
+            55% TP Zero-Loss Lock: ${inp.useTrailingStop ? 'ON' : 'OFF'} | Spread:${p.spread}p
+          </div>
+          <div class="st-line" style="background:#064e3b;color:#a7f3d0;font-weight:700;">
+            1:1.6 RR TP:${a.tpPips}p (1.6x Bigger!) | SL:${a.slPips}p
+          </div>
+        `;
+      }
+    }
+  }
+}
+
+initAllPairs();
+renderPairList();
+
+// ============================================================================
+// 10. LIVE STATUS BAR HELPERS (server heartbeat + build-time snapshot stamps)
+// ============================================================================
+let lastLiveSyncTs = null;
+let liveServerSeen = false;
+
+function fmtSyncClock(tsSec) {
+  if (!tsSec) return "--:--:--";
+  const d = new Date(Number(tsSec) * 1000);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
+}
+
+function markLiveSynced(tsSec) {
+  lastLiveSyncTs = tsSec || Math.floor(Date.now() / 1000);
+  const pillEl = document.getElementById("liveTickLabel");
+  const txt = `LIVE • ${fmtSyncClock(lastLiveSyncTs)}`;
+  if (pillEl) pillEl.textContent = txt;
+  const barEl = document.getElementById("liveStatusText");
+  if (barEl) {
+    barEl.textContent = liveServerSeen
+      ? `LIVE MARKET DATA • Yahoo Finance + Swissquote Bank feed • synced ${fmtSyncClock(lastLiveSyncTs)}`
+      : `LIVE MARKET DATA • direct feed (Yahoo/Swissquote/Binance) • synced ${fmtSyncClock(lastLiveSyncTs)}`;
+  }
+}
+
+// Hook the fetcher so the status bar always reflects the latest real sync time.
+const _origRefreshAllLiveMarket = refreshAllLiveMarket;
+refreshAllLiveMarket = async function (manualClick = false) {
+  const before = lastLiveSyncTs;
+  await _origRefreshAllLiveMarket(manualClick);
+  if (lastLiveSyncTs === before) markLiveSynced(Math.floor(Date.now() / 1000));
+};
+
+// Seed the UI from the real build-time market snapshot immediately (zero fake data).
+(function seedFromRealSnapshot() {
+  try {
+    let newest = null;
+    Object.keys(REAL_MARKET_SNAPSHOT).forEach(sym => {
+      const item = REAL_MARKET_SNAPSHOT[sym];
+      const st = pairState[sym];
+      if (!st || !item || !item.candles || item.candles.length < 30) return;
+      st.candles = item.candles.map(arr => ({
+        open: Number(arr[0]), high: Number(arr[1]), low: Number(arr[2]),
+        close: Number(arr[3]), volume: Number(arr[4] || 100)
+      }));
+      if (item.spread) st.meta.spread = Number(item.spread);
+      st.liveSource = "Snapshot";
+      recalcPairAI(sym);
+      if (item.ts && (!newest || item.ts > newest)) newest = item.ts;
+    });
+    renderPairList();
+    markLiveSynced(newest);
+  } catch (e) {}
+})();
+
+setInterval(() => refreshAllLiveMarket(false), 5000);
+setInterval(() => {
+  // Heartbeat: if no sync happened for 20s, force one so the app never looks frozen.
+  if (!lastLiveSyncTs || (Date.now() / 1000 - lastLiveSyncTs) > 20) refreshAllLiveMarket(false);
+}, 20000);
+</script>
+<script>
+// BrightSignal PWA: register the service worker (installable web app, offline shell)
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

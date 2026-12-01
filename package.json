@@ -1,0 +1,11 @@
+{
+  "name": "brightsignal",
+  "version": "2.0.0",
+  "private": true,
+  "description": "BrightSignal — live MT5 market signals for 24 pairs (real-time prices, BUY/SELL strength, 200 EMA trend, PWA)",
+  "scripts": {
+    "start": "node devserver.js",
+    "dev": "node devserver.js"
+  },
+  "engines": { "node": ">=18" }
+}
