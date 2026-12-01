@@ -13,7 +13,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>BrightSignal — Live MT5 Market Signals &amp; Auto Inputs</title>
 <meta name="bs-build" content="__BRIGHTSIGNAL_BUILT__" />
-<script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=evujcKjzxn_2L8rEzqjHbbD0CkS75cTDa4R8i1FtOTIwS8hVGcEnupEEjeJKrQLXX1P9G87nmmnwsqyqOdx4iddcFAQanQTwoBlw0Er_ujV-sKMM42ZDWxhpgPrPOy5vVV5NnFQUtVrn2pIi4npjDg" charset="UTF-8"></script><style>
+<style>
   :root {
     --bg-main: #090d16;
     --bg-card: #111827;
@@ -324,11 +324,64 @@
     text-align: right;
   }
 
+  /* Full-width live price row on each card (rank badge no longer covers it) */
+  .price-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: #0b1220;
+    border: 1px solid #1e293b;
+    border-radius: 9px;
+    padding: 7px 10px;
+    margin-bottom: 9px;
+  }
+
+  .price-bid-ask {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .price-tag {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+  }
+
+  .price-slash {
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
   .live-price {
     font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 16px;
+    font-weight: 800;
+    color: #f8fafc;
+    letter-spacing: 0.2px;
+  }
+
+  .live-price.ask-price {
+    color: #cbd5e1;
     font-size: 14px;
-    font-weight: 700;
-    color: #f1f5f9;
+  }
+
+  .price-meta {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .rank-inline {
+    position: static;
+    top: auto;
+    right: auto;
+    margin-left: 2px;
   }
 
   .tf-spread {
@@ -1088,9 +1141,10 @@
 
     <!-- Summary Strip -->
     <div class="summary-strip">
-      <div class="stat-chip">
-        <span class="lbl">মোট পেয়ার</span>
+      <div class="stat-chip clickable" id="chipAllPairs" onclick="showAllPairs()" title="সব পেয়ার দেখুন (ফিল্টার রিসেট)">
+        <span class="lbl">মোট পেয়ার ▸</span>
         <span class="val" id="statTotalPairs">24</span>
+        <span class="chip-hint">সব দেখুন</span>
       </div>
       <div class="stat-chip clickable" id="chipStrongBuy" onclick="openSignalList('BUY')" title="শক্তিশালী BUY তালিকা দেখুন">
         <span class="lbl">শক্তিশালী BUY ▸</span>
@@ -1116,7 +1170,7 @@
 
     <!-- Category Filter Tabs -->
     <div class="cat-tabs" id="catTabs">
-      <button class="cat-tab active" onclick="setCategory('ALL', this)">সকল পেয়ার (All)</button>
+      <button class="cat-tab active" onclick="showAllPairs()">সকল পেয়ার (All)</button>
       <button class="cat-tab" onclick="setCategory('STRONG', this)">🔥 ৬৫%+ সিগন্যাল</button>
       <button class="cat-tab" onclick="setCategory('METAL', this)">গোল্ড ও মেটাল</button>
       <button class="cat-tab" onclick="setCategory('MAJOR', this)">ফরেক্স মেজর</button>
@@ -1725,6 +1779,8 @@ function recalcPairAI(sym) {
 // ============================================================================
 function setCategory(cat, btnEl) {
   activeCategory = cat;
+  signalListMode = null;   // leaving the BUY/SELL quick list, otherwise its filter wins
+  document.querySelectorAll("#chipStrongBuy, #chipStrongSell").forEach(b => b.style.boxShadow = "none");
   document.querySelectorAll("#catTabs .cat-tab").forEach(b => b.classList.remove("active"));
   if (btnEl) btnEl.classList.add("active");
   renderPairList();
@@ -1732,6 +1788,7 @@ function setCategory(cat, btnEl) {
 
 function setSortMode(mode, btnEl) {
   sortMode = mode;
+  signalListMode = null;
   document.querySelectorAll("#sortRow .sort-chip").forEach(b => b.classList.remove("active"));
   if (btnEl) btnEl.classList.add("active");
   renderPairList();
@@ -1762,6 +1819,28 @@ function openSignalList(dir) {
       }).length
     : 0;
   showToast(`শক্তিশালী ${dir === "BUY" ? "BUY ▲" : "SELL ▼"} সিগন্যাল তালিকা — ${count}টি পেয়ার (শক্তি অনুসারে সাজানো)`);
+}
+
+// One tap = home: clears search, signal list, category and sort so all pairs show again.
+function showAllPairs() {
+  signalListMode = null;
+  activeCategory = "ALL";
+  sortMode = "STRENGTH";
+
+  const s = document.getElementById("searchInput");
+  if (s) s.value = "";
+
+  document.querySelectorAll("#catTabs .cat-tab").forEach((b, i) => b.classList.toggle("active", i === 0));
+  document.querySelectorAll("#sortRow .sort-chip").forEach(b => {
+    b.classList.toggle("active", b.getAttribute("data-sort") === "STRENGTH");
+  });
+  ["chipStrongBuy", "chipStrongSell", "chipAllPairs"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.boxShadow = "none";
+  });
+
+  try { renderPairList(); } catch (e) {}
+  showToast("সব ২৪টি পেয়ার দেখানো হচ্ছে");
 }
 
 function clearSignalList() {
@@ -1896,24 +1975,41 @@ function renderPairList() {
     const rankCls = idx === 0 ? "rank-badge top1" : "rank-badge";
     const rankTxt = idx === 0 ? "#1 STRONGEST" : `#${idx + 1}`;
 
+    // live bid / ask for the price row
+    const pipSize = p.pipSize || 0.0001;
+    const spNow = Number(a.spreadPips !== undefined && a.spreadPips !== null ? a.spreadPips : (p.spread || 0)) || 0;
+    const bidNow = Number(a.price);
+    const askNow = a.ask !== undefined && a.ask !== null ? Number(a.ask) : bidNow + spNow * pipSize;
+    const bidTxt = bidNow.toFixed(p.digits);
+    const askTxt = askNow.toFixed(p.digits);
+    const tfShort = (inp.signalTF || "M15").split(' ')[0];
+
     return `
       <div class="pair-card ${cardClass}" onclick="openPairDetail('${p.sym}')">
-        <span class="${rankCls}">${rankTxt}</span>
         <div class="card-row-1">
           <div class="sym-group">
             <div class="sym-icon">${p.icon}</div>
-            <div>
+            <div style="min-width:0;">
               <div class="sym-name">
                 <span>${p.name}</span>
                 ${st.botRunning ? `<span class="bot-on-tag">[ON] RUNNING</span>` : ``}
+                <span class="${rankCls} rank-inline">${rankTxt}</span>
               </div>
               <div class="sym-desc">${p.desc} • ${st.isAuto ? 'Auto Input' : 'Custom Input'}</div>
             </div>
           </div>
-          <div class="price-group">
-            <div class="live-price">${a.price.toFixed(p.digits)}</div>
-            <div class="tf-spread">${inp.signalTF.split(' ')[0]} ${inp.signalTF.split(' ')[1] || ''} | Sp:${(a.spreadPips !== undefined ? a.spreadPips : p.spread)}p</div>
+        </div>
+
+        <!-- LIVE MARKET PRICE (bid / ask / spread) -->
+        <div class="price-row">
+          <div class="price-bid-ask">
+            <span class="price-tag buy-txt">BID</span>
+            <span class="live-price">${bidTxt}</span>
+            <span class="price-slash">/</span>
+            <span class="price-tag sell-txt">ASK</span>
+            <span class="live-price ask-price">${askTxt}</span>
           </div>
+          <div class="price-meta">${tfShort} · Sp:${spNow}p · ${st.liveSource || 'LIVE'}</div>
         </div>
 
         <!-- Dual BUY % and SELL % Bars -->
@@ -2863,6 +2959,5 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a62fa806facddae2',t:'MTc5NjEwMjU3MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a62fa806facddae2',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
