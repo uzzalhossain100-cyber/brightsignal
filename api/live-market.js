@@ -23,6 +23,20 @@ const PAIRS_SRC = [
   ["NATGAS", "NG=F", null, 0.001, 3], ["GASOLINE", "RB=F", null, 0.0001, 4],
 ];
 const PAIRS = PAIRS_SRC.map((p) => ({ sym: p[0], yf: p[1], sq: p[2], pip: p[3] }));
+// Real volume source (Yahoo's 15m feed often returns no volume)
+const BN = { BTCUSD: "BTCUSDT", ETHUSD: "ETHUSDT", SOLUSD: "SOLUSDT", XRPUSD: "XRPUSDT", XAUUSD: "PAXGUSDT" };
+
+async function binanceVolumes(sym) {
+  const s = BN[sym];
+  if (!s) return null;
+  try {
+    const k = await getJSON("https://data-api.binance.vision/api/v3/klines?symbol=" + s + "&interval=15m&limit=210", 6000);
+    if (!Array.isArray(k) || k.length < 30) return null;
+    return k.map((x) => Math.round(Number(x[5]) || 0));
+  } catch (e) {
+    return null;
+  }
+}
 
 function json(res, code, body, cache) {
   res.statusCode = code;
@@ -82,7 +96,16 @@ async function pair(p, keep) {
     }
   }
   if (bid == null && !c.length) return null;
-  return { sym: p.sym, bid: bid, ask: q ? q.ask : null, spread: q ? q.spread : null, candles: c.slice(-(keep || 210)), ts: Math.floor(Date.now() / 1000) };
+  const out = c.slice(-(keep || 210));
+  const vols = await binanceVolumes(p.sym);
+  if (vols) {
+    const off = Math.max(0, vols.length - out.length);
+    for (let i = 0; i < out.length; i++) {
+      const v = vols[off + i];
+      if (v) out[i][4] = v;
+    }
+  }
+  return { sym: p.sym, bid: bid, ask: q ? q.ask : null, spread: q ? q.spread : null, candles: out, ts: Math.floor(Date.now() / 1000) };
 }
 
 async function many(ps, keep) {

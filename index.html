@@ -239,6 +239,92 @@
     gap: 9px;
   }
 
+  .card-meta-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-top: 7px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #94a3b8;
+  }
+
+  .grade-pill {
+    font-size: 10px;
+    font-weight: 900;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid;
+    background: #0b1220;
+    letter-spacing: 0.3px;
+  }
+
+  /* Factor chips under each pair card */
+  .factor-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px dashed #1e293b;
+  }
+
+  .fx {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+    background: #0f172a;
+    color: #94a3b8;
+  }
+
+  .fx.up { color: #6ee7b7; border-color: #134e4a; background: #052e26; }
+  .fx.dn { color: #fda4af; border-color: #7f1d1d; background: #2a0c14; }
+
+  /* Factor breakdown table on the pair detail page */
+  .fx-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    margin-top: 6px;
+  }
+
+  .fx-table th {
+    text-align: left;
+    color: #64748b;
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 4px 6px;
+    border-bottom: 1px solid #1e293b;
+  }
+
+  .fx-table td {
+    padding: 4px 6px;
+    border-bottom: 1px solid #131c2e;
+    color: #cbd5e1;
+  }
+
+  .fx-bar {
+    display: inline-block;
+    height: 6px;
+    border-radius: 3px;
+    vertical-align: middle;
+  }
+
+  .fx-line {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 8px;
+    font-size: 10.5px;
+    padding: 3px 0;
+    border-bottom: 1px solid #172033;
+    font-family: "SFMono-Regular", Consolas, monospace;
+  }
+
   /* Bottom bar: download the Android app (APK) */
   .install-bar {
     position: fixed;
@@ -1649,17 +1735,60 @@ function calcMAArray(closes, period, methodStr) {
   return out;
 }
 
-function calcRSI(closes, period = 14) {
-  let gains = 0, losses = 0;
-  const n = closes.length;
-  for (let i = n - period; i < n; i++) {
-    const diff = closes[i] - closes[i - 1];
-    if (diff >= 0) gains += diff;
-    else losses -= diff;
+// Wilder ADX(period) + DI+ / DI-  (returns { adx, pdi, mdi })
+function calcADX(c, n = 14) {
+  if (!c || c.length < n * 2 + 2) return { adx: 0, pdi: 0, mdi: 0 };
+  const tr = [], pdm = [], ndm = [];
+  for (let i = 1; i < c.length; i++) {
+    const h = c[i].high, l = c[i].low, ph = c[i - 1].high, pl = c[i - 1].low, pc = c[i - 1].close;
+    tr.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+    const up = h - ph, dn = pl - l;
+    pdm.push(up > dn && up > 0 ? up : 0);
+    ndm.push(dn > up && dn > 0 ? dn : 0);
   }
-  if (losses === 0) return 75;
-  const rs = (gains / period) / (losses / period);
-  return 100 - (100 / (1 + rs));
+  const smooth = (a) => {
+    let s = 0;
+    for (let i = 0; i < n; i++) s += a[i];
+    const out = [s];
+    for (let i = n; i < a.length; i++) { s = s - s / n + a[i]; out.push(s); }
+    return out;
+  };
+  const t = smooth(tr), p = smooth(pdm), m = smooth(ndm);
+  const dx = [];
+  for (let i = 0; i < t.length; i++) {
+    const dip = t[i] ? (100 * p[i]) / t[i] : 0;
+    const dim = t[i] ? (100 * m[i]) / t[i] : 0;
+    const s = dip + dim;
+    dx.push(s > 0 ? (100 * Math.abs(dip - dim)) / s : 0);
+  }
+  if (dx.length < n) return { adx: 0, pdi: 0, mdi: 0 };
+  let a = 0;
+  for (let i = 0; i < n; i++) a += dx[i];
+  a /= n;
+  for (let i = n; i < dx.length; i++) a = (a * (n - 1) + dx[i]) / n;
+  const last = t.length - 1;
+  const dip = t[last] ? (100 * p[last]) / t[last] : 0;
+  const dim = t[last] ? (100 * m[last]) / t[last] : 0;
+  return { adx: Math.round(a * 10) / 10, pdi: Math.round(dip * 10) / 10, mdi: Math.round(dim * 10) / 10 };
+}
+
+// Wilder RSI(period) — smoothed over the whole series (not just the last 14 bars)
+function calcRSI(closes, period = 14) {
+  const n = closes.length;
+  if (n < period + 1) return 50;
+  let g = 0, l = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d >= 0) g += d; else l -= d;
+  }
+  let ag = g / period, al = l / period;
+  for (let i = period + 1; i < n; i++) {
+    const d = closes[i] - closes[i - 1];
+    ag = (ag * (period - 1) + (d > 0 ? d : 0)) / period;
+    al = (al * (period - 1) + (d < 0 ? -d : 0)) / period;
+  }
+  if (al === 0) return 100;
+  return 100 - 100 / (1 + ag / al);
 }
 
 function calcATR(candles, period = 14) {
@@ -1735,120 +1864,259 @@ function recalcPairAI(sym) {
   const atrVal = Math.max(p.pipSize, calcATR(cs, Number(inp.atrPeriod) || 14));
   const rsiVal = calcRSI(closes, 14);
 
-  // ADX & +DI / -DI calculation
-  let plusDM = 0, minusDM = 0;
-  for (let i = n - 14; i < n; i++) {
-    const up = cs[i].high - cs[i - 1].high;
-    const dn = cs[i - 1].low - cs[i].low;
-    if (up > dn && up > 0) plusDM += up;
-    if (dn > up && dn > 0) minusDM += dn;
-  }
-  const plusDI = (plusDM / (atrVal * 14)) * 100;
-  const minusDI = (minusDM / (atrVal * 14)) * 100;
-  const adxVal = Math.min(58, Math.max(14, (Math.abs(plusDI - minusDI) / Math.max(1, plusDI + minusDI)) * 55 + 14));
+  // ---- Wilder ADX(14) with +DI / -DI (real formula, 0..100) ----
+  const adxPack = calcADX(cs, 14);
+  const plusDI = adxPack.pdi, minusDI = adxPack.mdi, adxVal = adxPack.adx;
 
-  let buyPts = 0;
-  let sellPts = 0;
+  // ==========================================================================
+  //  STRONG MULTI-FACTOR SIGNAL ENGINE (v4)
+  //  10 independent factors (each scored 0..10 for BUY and SELL) + session multiplier.
+  //  Factors that disagree with the 200-EMA master trend are damped to 35%,
+  //  so counter-trend noise can never produce a strong signal.
+  // ==========================================================================
+  const sc = (v) => Math.max(0, Math.min(10, v));
+  const F = [];                     // factor log for the UI
+  const add = (key, label, buy, sell) => {
+    F.push({ key, label, buy: Math.round(buy * 10) / 10, sell: Math.round(sell * 10) / 10 });
+  };
 
-  // 1. Master 200 EMA Trend Filter (0..20 pts + Counter-Trend Block)
-  let ema200Dir = 0;
-  const above200 = (c1.close >= e200_1 && bid >= e200_0);
-  const below200 = (c1.close <= e200_1 && bid <= e200_0);
-  if (above200) {
-    buyPts += 20;
-    sellPts -= 18;
-    ema200Dir = 1;
-  } else if (below200) {
-    sellPts += 20;
-    buyPts -= 18;
-    ema200Dir = -1;
-  } else {
-    if (bid >= e200_0) { buyPts += 12; sellPts += 4; ema200Dir = 1; }
-    else               { sellPts += 12; buyPts += 4; ema200Dir = -1; }
-  }
-
-  // 2. Fast (9) & Slow (21) EMA Alignment & Slope (0..18 pts)
-  const buyGap = Math.max(f1 - s1, f0 - s0);
-  const sellGap = Math.max(s1 - f1, s0 - f0);
-  const buySlope = Math.max(f1 - f2, f0 - f1);
-  const sellSlope = Math.max(f2 - f1, f1 - f0);
-
-  buyPts += buyGap > 0 ? Math.min(11, 6 + (buyGap / atrVal) * 15) : Math.max(1, 4 + (buyGap / atrVal) * 10);
-  sellPts += sellGap > 0 ? Math.min(11, 6 + (sellGap / atrVal) * 15) : Math.max(1, 4 + (sellGap / atrVal) * 10);
-  if (buySlope > 0) buyPts += Math.min(7, 2.5 + (buySlope / atrVal) * 16);
-  if (sellSlope > 0) sellPts += Math.min(7, 2.5 + (sellSlope / atrVal) * 16);
-
-  // 3. Higher Timeframe (HTF EMA 50) Trend Filter (0..14 pts)
-  const htfUp = bid >= htf1;
-  const htfRise = htf0 >= htf1;
-  let htfDir = htfUp ? 1 : -1;
-  if (htfUp && htfRise) { buyPts += 14; sellPts += 1; }
-  else if (!htfUp && !htfRise) { sellPts += 14; buyPts += 1; }
-  else if (htfUp) { buyPts += 9; sellPts += 4; }
-  else { sellPts += 9; buyPts += 4; }
-
-  // 4. MACD (12,26,9) Histogram & Momentum (0..12 pts)
-  const hist1 = macdLine[n - 2] - sigLine[n - 2];
-  const hist2 = macdLine[n - 3] - sigLine[n - 3];
-  const hist0 = macdLine[n - 1] - sigLine[n - 1];
-  const bullMACD = (hist1 > 0 || hist0 > 0);
-  const bullGrow = (hist1 > hist2 || hist0 > hist1);
-  let macdDir = bullMACD ? 1 : -1;
-  if (bullMACD && bullGrow) { buyPts += 12; sellPts += 1; }
-  else if (!bullMACD && !bullGrow) { sellPts += 12; buyPts += 1; }
-  else if (bullMACD) { buyPts += 8; sellPts += 3; }
-  else { sellPts += 8; buyPts += 3; }
-
-  // 5. ADX(14) + (+DI vs -DI) Power (0..12 pts)
-  const diDiff = Math.abs(plusDI - minusDI);
-  const diScore = Math.min(12, 5 + diDiff * 0.35);
-  if (plusDI >= minusDI) { buyPts += diScore; sellPts += 1; }
-  else { sellPts += diScore; buyPts += 1; }
-
-  // 6. RSI(14) + Anti-Late-Entry Overextension Filter (0..12 pts)
-  if (rsiVal >= 50 && rsiVal <= 67) buyPts += 12;
-  else if (rsiVal >= 40 && rsiVal < 50 && c1.close > c1.open) buyPts += 10;
-  else if (rsiVal > 70) buyPts -= 16;
-  else buyPts += 3;
-
-  if (rsiVal >= 33 && rsiVal <= 50) sellPts += 12;
-  else if (rsiVal > 50 && rsiVal <= 60 && c1.close < c1.open) sellPts += 10;
-  else if (rsiVal < 30) sellPts -= 16;
-  else sellPts += 3;
-
-  const distAboveFast = (bid - f0) / atrVal;
-  const distBelowFast = (f0 - bid) / atrVal;
-  let overextended = false;
-  if (distAboveFast > 1.25) { buyPts -= 16; overextended = true; }
-  if (distBelowFast > 1.25) { sellPts -= 16; overextended = true; }
-
-  // 7. Candlestick Pattern & Pullback Bounce (0..12 pts)
+  const avgBody = (() => {
+    let s = 0, k = 0;
+    for (let i = Math.max(0, n - 21); i < n; i++) { s += Math.abs(cs[i].close - cs[i].open); k++; }
+    return k ? s / k : Math.abs(c1.close - c1.open) || p.pipSize;
+  })();
   const range1 = Math.max(p.pipSize, c1.high - c1.low);
   const body1 = Math.abs(c1.close - c1.open);
   const upperWick = c1.high - Math.max(c1.open, c1.close);
   const lowerWick = Math.min(c1.open, c1.close) - c1.low;
+
+  // ---------------------------------------------------------------- 1. 200 EMA master trend
+  let ema200Dir = 0, trendBuy = 0, trendSell = 0;
+  const slip200 = (bid - e200_0) / atrVal;                 // how far price is from the 200 EMA (in ATR)
+  const above200 = (c1.close >= e200_1 && bid >= e200_0);
+  const below200 = (c1.close <= e200_1 && bid <= e200_0);
+  if (above200) { trendBuy = sc(6 + Math.min(4, slip200 * 2.5)); trendSell = sc(1.5); ema200Dir = 1; }
+  else if (below200) { trendSell = sc(6 + Math.min(4, -slip200 * 2.5)); trendBuy = sc(1.5); ema200Dir = -1; }
+  else { if (bid >= e200_0) { trendBuy = 5.5; trendSell = 3; ema200Dir = 1; } else { trendSell = 5.5; trendBuy = 3; ema200Dir = -1; } }
+  add("trend200", "200 EMA ট্রেন্ড", trendBuy, trendSell);
+
+  // ---------------------------------------------------------------- 2. EMA 9/21 crossover + slope
+  let emaCrossBuy = 0, emaCrossSell = 0;
+  const gap0 = f0 - s0, gap1 = f1 - s1;
+  const slopeFast = f0 - f1, slopeSlow = s0 - s1;
+  const gapATR = Math.abs(gap0) / atrVal;
+  if (gap0 > 0) {
+    emaCrossBuy += 4.5 + Math.min(3.5, gapATR * 6);
+    emaCrossSell += 1.5 + Math.min(2, Math.max(0, -gap0 / atrVal) * 4);
+  } else {
+    emaCrossSell += 4.5 + Math.min(3.5, gapATR * 6);
+    emaCrossBuy += 1.5;
+  }
+  // fresh crossover (within the last 3 bars) = the strongest, most tradable event
+  let crossAge = -1;
+  for (let i = 1; i <= 3 && i < n - 1; i++) {
+    const a0 = fastArr[n - i] - slowArr[n - i];
+    const a1 = fastArr[n - i - 1] - slowArr[n - i - 1];
+    if ((a1 <= 0 && a0 > 0) || (a1 >= 0 && a0 < 0)) { crossAge = i; break; }
+  }
+  if (crossAge > 0) {
+    const freshBonus = crossAge === 1 ? 3 : crossAge === 2 ? 2 : 1;
+    if (gap0 > 0) emaCrossBuy += freshBonus; else emaCrossSell += freshBonus;
+  }
+  const emaCross = crossAge > 0 ? `🔥 CROSS ${crossAge} bar আগে` : (gap0 > 0 ? "EMA9>21" : "EMA9<21");
+  if (slopeFast > 0) emaCrossBuy += 1.2; else emaCrossSell += 1.2;
+  if (slopeSlow > 0) emaCrossBuy += 0.8; else emaCrossSell += 0.8;
+  add("emacross", "EMA 9/21 ক্রসওভার", sc(emaCrossBuy), sc(emaCrossSell));
+
+  // ---------------------------------------------------------------- 3. MACD 12/26/9
+  const hist0 = macdLine[n - 1] - sigLine[n - 1];
+  const hist1 = macdLine[n - 2] - sigLine[n - 2];
+  const hist2 = macdLine[n - 3] - sigLine[n - 3];
+  let macdBuy = 0, macdSell = 0;
+  const macdBull = hist0 > 0, macdBear = hist0 < 0;
+  const macdTurnUp = hist0 > hist1, macdTurnDown = hist0 < hist1;
+  if (macdBull) macdBuy += 5.5 + Math.min(1.6, Math.abs(hist0) / atrVal * 8);
+  if (macdBear) macdSell += 5.5 + Math.min(1.6, Math.abs(hist0) / atrVal * 8);
+  if (macdTurnUp) macdBuy += 2.4; else macdSell += 2.4;
+  // signal-line cross within 3 bars
+  if ((hist1 <= 0 && hist0 > 0) || (hist2 <= 0 && hist1 > 0)) macdBuy += 2.2;
+  if ((hist1 >= 0 && hist0 < 0) || (hist2 >= 0 && hist1 < 0)) macdSell += 2.2;
+  const macdDir = macdBull ? 1 : -1;
+  add("macd", "MACD 12/26/9", sc(macdBuy), sc(macdSell));
+
+  // ---------------------------------------------------------------- 4. RSI 14
+  let rsiBuy = 0, rsiSell = 0;
+  if (rsiVal >= 52 && rsiVal <= 68) rsiBuy = 7 + Math.min(3, (rsiVal - 52) * 0.35);
+  else if (rsiVal >= 45 && rsiVal < 52) rsiBuy = 5.5;
+  else if (rsiVal > 68 && rsiVal <= 75) rsiBuy = 4.5;
+  else if (rsiVal > 75) rsiBuy = 1.5;                       // too late to buy
+  else rsiBuy = 2.5;
+
+  if (rsiVal <= 48 && rsiVal >= 32) rsiSell = 7 + Math.min(3, (48 - rsiVal) * 0.35);
+  else if (rsiVal > 48 && rsiVal <= 55) rsiSell = 5.5;
+  else if (rsiVal < 32 && rsiVal >= 25) rsiSell = 4.5;
+  else if (rsiVal < 25) rsiSell = 1.5;                      // too late to sell
+  else rsiSell = 2.5;
+  add("rsi", "RSI(14)", sc(rsiBuy), sc(rsiSell));
+
+  // ---------------------------------------------------------------- 5. ADX + DI direction & power
+  const diDiff = Math.abs(plusDI - minusDI);
+  const adxPow = Math.min(1, adxVal / 35);                  // trend strength 0..1
+  let adxBuy = 3 + adxPow * 4 + Math.min(2.5, diDiff * 0.06);
+  let adxSell = 3 + adxPow * 4 + Math.min(2.5, diDiff * 0.06);
+  if (plusDI >= minusDI) adxSell = Math.max(1, adxSell - 4 - adxPow * 2);
+  else adxBuy = Math.max(1, adxBuy - 4 - adxPow * 2);
+  add("adx", `ADX(14) ${Math.round(adxVal)}`, sc(adxBuy), sc(adxSell));
+
+  // ---------------------------------------------------------------- 6. Bollinger Bands (20, 2)
+  const bbLen = Math.min(20, n);
+  const bbSlice = closes.slice(-bbLen);
+  const bbMid = bbSlice.reduce((x, y) => x + y, 0) / bbLen;
+  const bbSd = Math.sqrt(bbSlice.reduce((x, y) => x + (y - bbMid) ** 2, 0) / bbLen) || p.pipSize;
+  const bbUp = bbMid + 2 * bbSd, bbLow = bbMid - 2 * bbSd;
+  const bbPos = (bid - bbLow) / Math.max(1e-9, bbUp - bbLow);   // 0 = lower band, 1 = upper band
+  const bbWidth = (bbUp - bbLow) / atrVal;                      // < 3 = squeeze
+  let bbBuy = 3, bbSell = 3;
+  if (bbPos >= 0.5 && bbPos <= 0.92) bbBuy = 5 + (bbPos - 0.5) * 6;      // walking up inside the band
+  if (bbPos > 0.97) bbBuy = 3.5;                                          // hugging/breaking the top band
+  if (bbPos <= 0.5 && bbPos >= 0.08) bbSell = 5 + (0.5 - bbPos) * 6;
+  if (bbPos < 0.03) bbSell = 3.5;
+  if (bbWidth < 3) { bbBuy += 0.8; bbSell += 0.8; }                       // squeeze -> breakout likely
+  const bbTxt = bbPos > 0.97 ? "উপরের ব্যান্ড" : bbPos < 0.03 ? "নিচের ব্যান্ড" : `${Math.round(bbPos * 100)}%`;
+  add("bb", "বোলিঙ্গার ব্যান্ড", sc(bbBuy), sc(bbSell));
+
+  // ---------------------------------------------------------------- 7. Stochastic (14,3)
+  let stochK = 50, stochD = 50;
+  {
+    const per = 14, ks = [];
+    for (let i = Math.max(per - 1, n - 8); i < n; i++) {
+      let hh = -Infinity, ll = Infinity;
+      for (let j = i - per + 1; j <= i; j++) { hh = Math.max(hh, cs[j].high); ll = Math.min(ll, cs[j].low); }
+      ks.push(hh === ll ? 50 : ((cs[i].close - ll) / (hh - ll)) * 100);
+    }
+    stochK = ks[ks.length - 1];
+    stochD = ks.slice(-3).reduce((x, y) => x + y, 0) / Math.min(3, ks.length);
+  }
+  let stochBuy = 3, stochSell = 3;
+  if (stochK > stochD) stochBuy += 2.5 + (stochK < 80 ? 1.5 : 0); else stochSell += 2.5 + (stochK > 20 ? 1.5 : 0);
+  if (stochK < 25 && stochK > stochD) stochBuy += 3;     // oversold turning up
+  if (stochK > 75 && stochK < stochD) stochSell += 3;    // overbought turning down
+  add("stoch", `স্টোকাস্টিক ${Math.round(stochK)}`, sc(stochBuy), sc(stochSell));
+
+  // ---------------------------------------------------------------- 8. Volume participation
+  const vols = cs.slice(-21).map(c => Number(c.volume) || 0);
+  const avgVol = vols.reduce((x, y) => x + y, 0) / Math.max(1, vols.length);
+  const volRatio = avgVol > 0 ? (Number(c1.volume) || avgVol) / avgVol : 1;
+  let volBuy = 3, volSell = 3;
+  if (volRatio > 1.15) {
+    if (c1.close > c1.open) volBuy += 3.5 + Math.min(2, (volRatio - 1.15) * 3);
+    else volSell += 3.5 + Math.min(2, (volRatio - 1.15) * 3);
+  }
+  add("vol", `ভলিউম ${volRatio.toFixed(1)}x`, sc(volBuy), sc(volSell));
+
+  // ---------------------------------------------------------------- 9. Candlestick pattern + momentum
   const bullClosePos = (c1.close - c1.low) / range1;
   const bearClosePos = (c1.high - c1.close) / range1;
-
-  buyPts += Math.min(12, bullClosePos * 6 + (c1.close > c1.open ? (body1 / range1) * 6 : (lowerWick / range1) * 6));
-  sellPts += Math.min(12, bearClosePos * 6 + (c1.close < c1.open ? (body1 / range1) * 6 : (upperWick / range1) * 6));
-
-  if (c1.close < c1.open && bid < c0.open) buyPts -= 10;
-  if (c1.close > c1.open && bid > c0.open) sellPts -= 10;
+  let patBuy = bullClosePos * 5 + (c1.close > c1.open ? Math.min(3, body1 / avgBody * 2.2) : Math.min(2, lowerWick / range1 * 4));
+  let patSell = bearClosePos * 5 + (c1.close < c1.open ? Math.min(3, body1 / avgBody * 2.2) : Math.min(2, upperWick / range1 * 4));
 
   let patternName = c1.close >= c1.open ? "Bullish Candle" : "Bearish Candle";
-  if (lowerWick >= body1 * 1.6 && lowerWick >= range1 * 0.42) patternName = "HAMMER BUY";
-  else if (upperWick >= body1 * 1.6 && upperWick >= range1 * 0.42) patternName = "SHOOTING STAR SELL";
-  else if (c2.close < c2.open && c1.close > c1.open && c1.close >= c2.open) patternName = "BULL ENGULFING";
-  else if (c2.close > c2.open && c1.close < c1.open && c1.close <= c2.open) patternName = "BEAR ENGULFING";
-  else if (c1.close > c1.open && f1 > s1 && c1.low <= f1 + atrVal * 0.25) patternName = "EMA PULLBACK BUY";
-  else if (c1.close < c1.open && f1 < s1 && c1.high >= f1 - atrVal * 0.25) patternName = "EMA PULLBACK SELL";
+  let patternDir = c1.close >= c1.open ? 1 : -1;
+  if (lowerWick >= body1 * 1.6 && lowerWick >= range1 * 0.42) { patternName = "HAMMER BUY"; patternDir = 1; patBuy += 3; }
+  else if (upperWick >= body1 * 1.6 && upperWick >= range1 * 0.42) { patternName = "SHOOTING STAR SELL"; patternDir = -1; patSell += 3; }
+  else if (c2.close < c2.open && c1.close > c1.open && c1.close >= c2.open) { patternName = "BULL ENGULFING"; patternDir = 1; patBuy += 3; }
+  else if (c2.close > c2.open && c1.close < c1.open && c1.close <= c2.open) { patternName = "BEAR ENGULFING"; patternDir = -1; patSell += 3; }
+  else if (c1.close > c1.open && f1 > s1 && c1.low <= f1 + atrVal * 0.25) { patternName = "EMA PULLBACK BUY"; patternDir = 1; patBuy += 2; }
+  else if (c1.close < c1.open && f1 < s1 && c1.high >= f1 - atrVal * 0.25) { patternName = "EMA PULLBACK SELL"; patternDir = -1; patSell += 2; }
 
-  const buyPct = Math.round(Math.max(10, Math.min(98, buyPts)));
-  const sellPct = Math.round(Math.max(10, Math.min(98, sellPts)));
+  // 3-bar higher-high/higher-low structure
+  if (c1.high > c2.high && c2.high > cs[n - 4].high) patBuy += 1.5;
+  if (c1.low < c2.low && c2.low < cs[n - 4].low) patSell += 1.5;
+  add("pattern", patternName, sc(patBuy), sc(patSell));
+
+  // ---------------------------------------------------------------- 10. HTF (EMA 80) agreement
+  const htfUp = bid >= htf1, htfRise = htf0 >= htf1;
+  const htfDir = htfUp ? 1 : -1;
+  let htfBuy = 3, htfSell = 3;
+  if (htfUp && htfRise) { htfBuy = 8.5; htfSell = 1.5; }
+  else if (!htfUp && !htfRise) { htfSell = 8.5; htfBuy = 1.5; }
+  else if (htfUp) { htfBuy = 6; htfSell = 3.5; }
+  else { htfSell = 6; htfBuy = 3.5; }
+  add("htf", "বড় টাইমফ্রেম (EMA80)", htfBuy, htfSell);
+
+  // ---------------------------------------------------------------- 11. Session / market hours
+  const hourUTC = new Date().getUTCHours();
+  const sessLondon = hourUTC >= 7 && hourUTC < 16;
+  const sessNY = hourUTC >= 12 && hourUTC < 21;
+  const sessAsian = hourUTC >= 0 && hourUTC < 8;
+  const sessOverlap = sessLondon && sessNY;
+  let sessMult = 0.85;
+  if (sessOverlap) sessMult = 1.1; else if (sessLondon || sessNY) sessMult = 1.0; else if (sessAsian) sessMult = 0.9;
+  const sessName = sessOverlap ? "LONDON+NY" : sessNY ? "NEW YORK" : sessLondon ? "LONDON" : sessAsian ? "ASIA" : "OFF-HOURS";
+  const wkDay = new Date().getUTCDay();
+  const weekend = (wkDay === 0 || wkDay === 6);
+
+  // ---------------------------------------------------------------- aggregate
+  // counter-trend factors are damped to 35% so noise never creates a strong signal
+  const W = { trend200: 1.35, emacross: 1.25, macd: 1.15, adx: 1.0, htf: 1.1, rsi: 0.85, bb: 0.8, stoch: 0.75, vol: 0.6, pattern: 0.9 };
+  let bRaw = 0, sRaw = 0, bMax = 0, sMax = 0;
+  for (const f of F) {
+    const w = W[f.key] || 1;
+    const dampB = (ema200Dir < 0 && f.key !== "trend200") ? 0.35 : 1;
+    const dampS = (ema200Dir > 0 && f.key !== "trend200") ? 0.35 : 1;
+    bRaw += f.buy * w * dampB;
+    sRaw += f.sell * w * dampS;
+    bMax += 10 * w;
+    sMax += 10 * w;
+  }
+  let buyPct = Math.round((bRaw / bMax) * 100 * sessMult);
+  let sellPct = Math.round((sRaw / sMax) * 100 * sessMult);
+
+  // conviction penalties / bonuses
+  const factorsBuy = F.filter(f => f.buy - f.sell >= 3).length;
+  const factorsSell = F.filter(f => f.sell - f.buy >= 3).length;
+  buyPct += Math.min(6, Math.max(0, factorsBuy - 4) * 1.5);
+  sellPct += Math.min(6, Math.max(0, factorsSell - 4) * 1.5);
+
+  // over-extension guard (never buy the top / sell the bottom)
+  const distAboveFast = (bid - f0) / atrVal;
+  const distBelowFast = (f0 - bid) / atrVal;
+  let overextended = false;
+  if (distAboveFast > 1.4) { buyPct -= 14; overextended = true; }
+  if (distBelowFast > 1.4) { sellPct -= 14; overextended = true; }
+  // consecutive same-direction candles = exhaustion
+  let run = 0;
+  for (let i = n - 1; i > n - 7 && i > 0; i--) {
+    if (cs[i].close > cs[i].open) { if (run >= 0) run++; else break; } else if (cs[i].close < cs[i].open) { if (run <= 0) run--; else break; } else break;
+  }
+  if (run >= 4) { buyPct -= 7; overextended = true; }
+  if (run <= -4) { sellPct -= 7; overextended = true; }
+
+  buyPct = Math.max(5, Math.min(98, Math.round(buyPct)));
+  sellPct = Math.max(5, Math.min(98, Math.round(sellPct)));
   const domDir = buyPct >= sellPct ? 1 : -1;
   const domPct = domDir > 0 ? buyPct : sellPct;
   const oppPct = domDir > 0 ? sellPct : buyPct;
+
+  // ---- conviction / quality grade (calibrated: A+ must be rare) ----
+  const agree = domDir > 0 ? factorsBuy : factorsSell;
+  const trendAligned = (domDir > 0 && ema200Dir > 0) || (domDir < 0 && ema200Dir < 0);
+  const htfAligned = (domDir > 0 && htfDir > 0) || (domDir < 0 && htfDir < 0);
+  let quality = 0;
+  quality += Math.min(30, agree * 5);                                  // 10 factors agreeing
+  quality += Math.min(25, (domPct - oppPct) * 0.5);                    // separation of the two sides
+  quality += Math.min(12, domPct * 0.14);                              // raw strength of the winner
+  if (trendAligned) quality += 12;                                     // master trend agrees
+  if (htfAligned) quality += 8;                                        // higher timeframe agrees
+  quality += adxVal >= 30 ? 10 : adxVal >= 25 ? 7 : adxVal >= 20 ? 4 : 0;   // trend power
+  if (crossAge > 0 && crossAge <= 2) quality += 5;                     // fresh EMA/MACD cross
+  if (sessOverlap || (sessLondon && sessNY)) quality += 3;             // liquid session
+  else if (!sessLondon && !sessNY) quality -= 4;                      // thin session
+  if (overextended) quality -= 12;                                     // exhaustion
+  quality = Math.max(0, Math.min(100, Math.round(quality)));
+
+  const grade = quality >= 88 ? "A+" : quality >= 76 ? "A" : quality >= 62 ? "B" : quality >= 45 ? "C" : "D";
+  const gradeColor = grade === "A+" ? "#34d399" : grade === "A" ? "#4ade80" : grade === "B" ? "#fbbf24" : grade === "C" ? "#fb923c" : "#f87171";
 
   // 1:1.6 Positive Risk-Reward SL & TP calculation
   const slPips = inp.useATRStop
@@ -1858,7 +2126,14 @@ function recalcPairAI(sym) {
     ? Math.round(slPips * 1.6)
     : Number(inp.takeProfitPips);
 
-  const canEnter = (domPct >= Number(inp.minSignalPercent) && (domPct - oppPct) >= 16 && !overextended);
+  // Entry gate: strong %, clear separation, at least 5 factors agreeing,
+  // trend alignment and no exhaustion — otherwise the card stays "SCANNING".
+  const canEnter = (domPct >= Math.max(62, Number(inp.minSignalPercent))
+                    && (domPct - oppPct) >= 22
+                    && agree >= 6
+                    && trendAligned
+                    && quality >= 72
+                    && !overextended);
 
   st.analysis = {
     price: bid,
@@ -1875,6 +2150,20 @@ function recalcPairAI(sym) {
     rsiVal: Math.round(rsiVal),
     adxVal: Math.round(adxVal),
     patternName,
+    patternDir,
+    emaCross,
+    crossAge,
+    quality,
+    grade,
+    gradeColor,
+    agree,
+    factors: F,
+    session: sessName,
+    sessionMult: sessMult,
+    bbPos: Math.round(bbPos * 100) / 100,
+    stochK: Math.round(stochK),
+    volRatio: Math.round(volRatio * 100) / 100,
+    run,
     slPips,
     tpPips,
     spreadPips: Number(p.spread) || 0,
@@ -1975,12 +2264,16 @@ function clearSignalList() {
 // Signal strength score: dominant %, gap to the opposite side, readiness and trend agreement
 function signalStrengthScore(a, inp) {
   if (!a) return -1;
+  if (a.marketClosed) return -50;
   const gap = a.domPct - a.oppPct;
   const trendAgree = (a.domDir > 0 ? a.ema200Dir > 0 : a.ema200Dir < 0) ? 6 : 0;
   const htfAgree = (a.domDir > 0 ? a.htfDir > 0 : a.htfDir < 0) ? 4 : 0;
-  const ready = a.canEnter ? 8 : 0;
-  const over = a.overextended ? -6 : 0;
-  return a.domPct * 1.0 + gap * 0.55 + trendAgree + htfAgree + ready + over;
+  const ready = a.canEnter ? 10 : 0;
+  const over = a.overextended ? -8 : 0;
+  const qual = (a.quality || 0) * 0.45;          // multi-factor conviction
+  const agree = (a.agree || 0) * 1.2;            // how many factors line up
+  const fresh = a.crossAge > 0 ? 5 : 0;          // fresh EMA cross = tradable now
+  return a.domPct * 1.0 + gap * 0.55 + trendAgree + htfAgree + ready + over + qual + agree + fresh;
 }
 
 function renderPairList() {
@@ -2028,9 +2321,9 @@ function renderPairList() {
     const ax = pairState[x.sym].analysis, ay = pairState[y.sym].analysis;
     const ix = pairState[x.sym].inputs, iy = pairState[y.sym].inputs;
     switch (sortMode) {
-      case "BUY":   return ay.buyPct - ax.buyPct || signalStrengthScore(ay, iy) - signalStrengthScore(ax, ix);
-      case "SELL":  return ay.sellPct - ax.sellPct || signalStrengthScore(ay, iy) - signalStrengthScore(ax, ix);
-      case "READY": return (Number(ay.canEnter) - Number(ax.canEnter)) || signalStrengthScore(ay, iy) - signalStrengthScore(ax, ix);
+      case "BUY":   return ay.buyPct - ax.buyPct || (ay.quality || 0) - (ax.quality || 0);
+      case "SELL":  return ay.sellPct - ax.sellPct || (ay.quality || 0) - (ax.quality || 0);
+      case "READY": return (Number(ay.canEnter) - Number(ax.canEnter)) || (ay.quality || 0) - (ax.quality || 0);
       case "AZ":    return x.sym.localeCompare(y.sym);
       case "STRENGTH":
       default:      return signalStrengthScore(ay, iy) - signalStrengthScore(ax, ix) || ay.domPct - ax.domPct;
@@ -2187,7 +2480,22 @@ function renderPairList() {
 
         <div class="card-footer">
           ${verdictHTML}
-          <span class="ai-mini-tags">200EMA:${a.ema200Dir > 0 ? 'BUY' : 'SELL'} | 1:1.6 TP:${a.tpPips}p ⚙️</span>
+        </div>
+        <div class="card-meta-line">
+          <span class="grade-pill" style="color:${a.gradeColor};border-color:${a.gradeColor}">গ্রেড ${a.grade}</span>
+          <span>${a.agree}/10 ফ্যাক্টর</span>
+          <span>· ${a.emaCross}</span>
+          <span>· ADX ${a.adxVal}</span>
+          <span>· TP ${a.tpPips}p</span>
+          ${a.session ? `<span>· ${a.session}</span>` : ``}
+        </div>
+        <div class="factor-row">
+          <span class="fx ${a.ema200Dir > 0 ? 'up' : 'dn'}">200EMA ${a.ema200Dir > 0 ? '▲' : '▼'}</span>
+          <span class="fx ${a.macdDir > 0 ? 'up' : 'dn'}">MACD ${a.macdDir > 0 ? '▲' : '▼'}</span>
+          <span class="fx ${a.rsiVal >= 50 ? 'up' : 'dn'}">RSI ${a.rsiVal}</span>
+          <span class="fx ${a.stochK >= 50 ? 'up' : 'dn'}">STO ${a.stochK}</span>
+          <span class="fx ${a.bbPos >= 0.5 ? 'up' : 'dn'}">BB ${Math.round(a.bbPos * 100)}%</span>
+          <span class="fx ${a.volRatio >= 1 ? 'up' : 'dn'}">VOL ${a.volRatio}x</span>
         </div>
       </div>
     `;
@@ -2355,6 +2663,19 @@ function renderDetailSheet() {
     </div>
     <div class="st-line" style="background:#1e3a8a;color:#fde047;">
       Trend AI: 200EMA:${a.ema200Dir > 0 ? 'BUY' : 'SELL'} HTF:${a.htfDir > 0 ? 'BUY' : 'SELL'} RSI:${a.rsiVal} ADX:${a.adxVal}
+    </div>
+    <div class="st-line" style="background:#312e81;color:#e0e7ff;font-weight:700;">
+      মান: গ্রেড <span style="color:${a.gradeColor};font-weight:900">${a.grade}</span> (${a.quality}/100) · ${a.agree}/10 ফ্যাক্টর একমত · ${a.emaCross}
+    </div>
+    ${(a.factors || []).slice().sort((x, y) => Math.max(y.buy, y.sell) - Math.max(x.buy, x.sell)).map(f => `
+      <div class="fx-line">
+        <span style="color:#cbd5e1">${f.label}</span>
+        <span style="color:#34d399;font-weight:800">▲${f.buy.toFixed(1)}</span>
+        <span style="color:#fb7185;font-weight:800">▼${f.sell.toFixed(1)}</span>
+      </div>`).join("")}
+    <div class="fx-line" style="color:#94a3b8;border-bottom:none;">
+      <span>সেশন</span><span style="color:#fde047;font-weight:800">${a.session || ""}</span>
+      <span style="color:#fde047">${a.sessionMult ? "×" + a.sessionMult.toFixed(2) : ""}</span>
     </div>
     <div class="st-line" style="color:#fff;">
       Position: ${st.botRunning && a.canEnter ? (a.domDir > 0 ? 'BUY' : 'SELL') : 'none'} | Min:${inp.minSignalPercent}% | Pattern: ${a.patternName}
@@ -2952,6 +3273,15 @@ async function refreshAllLiveMarket(manualClick = false) {
           <div class="st-line" style="background:#1e3a8a;color:#fde047;">
             Trend AI: 200EMA:${a.ema200Dir > 0 ? 'BUY' : 'SELL'} HTF:${a.htfDir > 0 ? 'BUY' : 'SELL'} RSI:${a.rsiVal} ADX:${a.adxVal}
           </div>
+          <div class="st-line" style="background:#312e81;color:#e0e7ff;font-weight:700;">
+            মান: গ্রেড <span style="color:${a.gradeColor};font-weight:900">${a.grade}</span> (${a.quality}/100) · ${a.agree}/10 ফ্যাক্টর একমত · ${a.emaCross}
+          </div>
+          ${(a.factors || []).slice().sort((x, y) => Math.max(y.buy, y.sell) - Math.max(x.buy, x.sell)).map(f => `
+            <div class="fx-line">
+              <span style="color:#cbd5e1">${f.label}</span>
+              <span style="color:#34d399;font-weight:800">▲${f.buy.toFixed(1)}</span>
+              <span style="color:#fb7185;font-weight:800">▼${f.sell.toFixed(1)}</span>
+            </div>`).join("")}
           <div class="st-line" style="color:#fff;">
             Position: ${st.botRunning && a.canEnter ? (a.domDir > 0 ? 'BUY' : 'SELL') : 'none'} | Min:${inp.minSignalPercent}% | Pattern: ${a.patternName}
           </div>
@@ -3113,7 +3443,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <div class="install-bar" id="installBar">
-  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v3.1.0.apk"
+  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v4.0.1.apk"
      onclick="return downloadApk(this, event)">
     <span class="apk-ico">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#34d399" stroke-width="2"
@@ -3134,7 +3464,7 @@ if ("serviceWorker" in navigator) {
 <script>
 // ---- Android APK download (bottom bar) ----
 const APK_PATH = "/app/brightsignal.apk";
-const APK_NAME = "BrightSignal-v3.1.0.apk";
+const APK_NAME = "BrightSignal-v4.0.1.apk";
 
 function apkStatus(msg, color) {
   const el = document.getElementById("apkStatus");
@@ -3176,8 +3506,8 @@ async function checkApk() {
     } else if (len && len < 20000) {
       apkStatus(`⚠️ APK ফাইলটা অসম্পূর্ণ (${len} বাইট) — আবার আপলোড করুন`, "#f87171");
     } else {
-      const sizeTxt = len > 0 ? `${(len / 1024).toFixed(0)} KB` : "45 KB";
-      apkStatus(`✅ APK প্রস্তুত · ${sizeTxt} · ${ct.includes("android") ? "Android package" : ct}`, "#34d399");
+      const sizeTxt = len > 0 ? ` · ${(len / 1024).toFixed(0)} KB` : "";
+      apkStatus(`✅ APK প্রস্তুত${sizeTxt} · ${ct.includes("android") ? "Android package" : ct}`, "#34d399");
       setTimeout(() => { const el = document.getElementById("apkStatus"); if (el) el.style.display = "none"; }, 5000);
     }
   } catch (e) {
