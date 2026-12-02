@@ -14,7 +14,7 @@ const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain; charset=utf-8",
-  ".ico": "image/x-icon",
+  ".ico": "image/x-icon", ".apk": "application/vnd.android.package-archive", ".webp": "image/webp",
 };
 
 http.createServer((req, res) => {

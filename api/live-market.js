@@ -18,6 +18,9 @@ const PAIRS_SRC = [
   ["XRPUSD", "XRP-USD", null, 0.001, 4], ["US30", "^DJI", null, 0.1, 2],
   ["NAS100", "^NDX", null, 0.1, 2], ["US500", "^GSPC", null, 0.1, 2],
   ["AAPL", "AAPL", null, 0.01, 2], ["TSLA", "TSLA", null, 0.01, 2],
+  // energy: crude oil & natural gas futures
+  ["USOIL", "CL=F", null, 0.01, 2], ["UKOIL", "BZ=F", null, 0.01, 2],
+  ["NATGAS", "NG=F", null, 0.001, 3], ["GASOLINE", "RB=F", null, 0.0001, 4],
 ];
 const PAIRS = PAIRS_SRC.map((p) => ({ sym: p[0], yf: p[1], sq: p[2], pip: p[3] }));
 

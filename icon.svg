@@ -1,24 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0b1220"/>
-      <stop offset="1" stop-color="#132036"/>
-    </linearGradient>
-    <linearGradient id="up" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#10b981"/>
-      <stop offset="1" stop-color="#6ee7b7"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#090e1a"/>
+      <stop offset="1" stop-color="#152238"/>
     </linearGradient>
   </defs>
-  <rect x="0" y="0" width="512" height="512" rx="96" fill="url(#bg)"/>
-  <rect x="24" y="24" width="464" height="464" rx="80" fill="none" stroke="#10b981" stroke-width="10" opacity="0.55"/>
-  <g stroke-linecap="round">
-    <line x1="140" y1="196" x2="140" y2="330" stroke="#f43f5e" stroke-width="22"/>
-    <rect x="120" y="232" width="40" height="70" rx="8" fill="#f43f5e"/>
-    <line x1="240" y1="150" x2="240" y2="300" stroke="#34d399" stroke-width="22"/>
-    <rect x="220" y="186" width="40" height="82" rx="8" fill="#34d399"/>
-    <line x1="340" y1="96" x2="340" y2="240" stroke="#10b981" stroke-width="22"/>
-    <rect x="320" y="120" width="40" height="86" rx="8" fill="url(#up)"/>
-  </g>
-  <path d="M116 356 L206 300 L286 322 L392 214" stroke="#fde047" stroke-width="16" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="392" cy="214" r="20" fill="#fde047"/>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- candles: two red (down), two green (up) -->
+  <rect x="146" y="225" width="8" height="235" rx="4" fill="#f43f5e"/>
+  <rect x="126" y="255" width="48" height="175" rx="14" fill="#f43f5e"/>
+  <rect x="224" y="190" width="8" height="270" rx="4" fill="#f43f5e"/>
+  <rect x="204" y="220" width="48" height="210" rx="14" fill="#f43f5e"/>
+  <rect x="302" y="140" width="8" height="320" rx="4" fill="#34d399"/>
+  <rect x="282" y="170" width="48" height="260" rx="14" fill="#34d399"/>
+  <rect x="380" y="80" width="8" height="380" rx="4" fill="#34d399"/>
+  <rect x="360" y="110" width="48" height="320" rx="14" fill="#34d399"/>
+  <!-- trend line -->
+  <polyline points="86,392 206,320 300,344 400,196" fill="none" stroke="#fde047" stroke-width="26"
+            stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="400" cy="196" r="24" fill="#fde047"/>
 </svg>

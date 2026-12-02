@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8" />
-<meta name="description" content="BrightSignal — live MT5 market signals for 24 pairs: real-time prices, BUY/SELL strength %, 200 EMA trend AI and auto-input .set generator." />
+<meta name="description" content="BrightSignal — live MT5 market signals for forex, gold, oil, gas and crypto: real-time prices, BUY/SELL strength %, 200 EMA trend AI and auto-input .set generator." />
 <meta name="theme-color" content="#0b1220" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -90,17 +90,16 @@
   }
 
   .brand-logo {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-    background: linear-gradient(135deg, #10b981, #059669);
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(160deg, #0b1220, #16233b);
+    border: 1px solid #24334d;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 800;
-    font-size: 14px;
-    color: #fff;
-    box-shadow: 0 2px 10px rgba(16, 185, 129, 0.35);
+    box-shadow: 0 2px 12px rgba(16, 185, 129, 0.28);
+    flex: 0 0 34px;
   }
 
   .brand-title {
@@ -234,10 +233,99 @@
 
   /* Pair List Container */
   .pair-list {
-    padding: 10px 12px 80px;
+    padding: 10px 12px 118px;
     display: flex;
     flex-direction: column;
     gap: 9px;
+  }
+
+  /* Bottom bar: download the Android app (APK) */
+  .install-bar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 0;
+    width: 100%;
+    max-width: 480px;
+    z-index: 60;
+    padding: 9px 12px calc(9px + env(safe-area-inset-bottom, 0px));
+    background: rgba(5, 8, 17, 0.94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid #1e293b;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.55);
+  }
+
+  .apk-btn {
+    width: 100%;
+    display: flex;
+    text-decoration: none;
+    -webkit-tap-highlight-color: rgba(16, 185, 129, 0.25);
+    align-items: center;
+    gap: 10px;
+    background: linear-gradient(135deg, #064e3b 0%, #065f46 55%, #0f766e 100%);
+    border: 1px solid #10b981;
+    border-radius: 13px;
+    padding: 10px 12px;
+    color: #ecfdf5;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+
+  .apk-btn:active {
+    transform: scale(0.985);
+    box-shadow: inset 0 0 0 1px #34d399;
+  }
+
+  .apk-ico {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 10px;
+    background: #052e26;
+    border: 1px solid #10b981;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .apk-txt { flex: 1 1 auto; min-width: 0; }
+
+  .apk-title {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.2px;
+  }
+
+  .apk-sub {
+    display: block;
+    font-size: 10.5px;
+    color: #a7f3d0;
+    margin-top: 2px;
+    font-weight: 600;
+  }
+
+  .apk-dl {
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 900;
+    background: #10b981;
+    color: #04231b;
+    padding: 7px 11px;
+    border-radius: 9px;
+    white-space: nowrap;
+    animation: apkPulse 2.2s ease-in-out infinite;
+  }
+
+  @keyframes apkPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+    50%      { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
   }
 
   .pair-card {
@@ -1126,7 +1214,7 @@
   <header class="app-header">
     <div class="header-top">
       <div class="brand">
-        <div class="brand-logo">BS</div>
+        <div class="brand-logo"><svg viewBox="0 0 512 512" width="26" height="26" aria-hidden="true"><rect x="126" y="255" width="48" height="175" rx="14" fill="#f43f5e"/><rect x="146" y="225" width="8" height="235" rx="4" fill="#f43f5e"/><rect x="204" y="220" width="48" height="210" rx="14" fill="#f43f5e"/><rect x="224" y="190" width="8" height="270" rx="4" fill="#f43f5e"/><rect x="282" y="170" width="48" height="260" rx="14" fill="#34d399"/><rect x="302" y="140" width="8" height="320" rx="4" fill="#34d399"/><rect x="360" y="110" width="48" height="320" rx="14" fill="#34d399"/><rect x="380" y="80" width="8" height="380" rx="4" fill="#34d399"/><polyline points="86,392 206,320 300,344 400,196" fill="none" stroke="#fde047" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><circle cx="400" cy="196" r="24" fill="#fde047"/></svg></div>
         <div>
           <div class="brand-title">BrightSignal</div>
           <div class="brand-sub">Live MT5 Signals · 200 EMA + Pullback + 1:1.6 RR</div>
@@ -1173,6 +1261,7 @@
       <button class="cat-tab active" onclick="showAllPairs()">সকল পেয়ার (All)</button>
       <button class="cat-tab" onclick="setCategory('STRONG', this)">🔥 ৬৫%+ সিগন্যাল</button>
       <button class="cat-tab" onclick="setCategory('METAL', this)">গোল্ড ও মেটাল</button>
+      <button class="cat-tab" onclick="setCategory('ENERGY', this)">🛢️ তেল ও গ্যাস</button>
       <button class="cat-tab" onclick="setCategory('MAJOR', this)">ফরেক্স মেজর</button>
       <button class="cat-tab" onclick="setCategory('CROSS', this)">ফরেক্স ক্রস</button>
       <button class="cat-tab" onclick="setCategory('CRYPTO', this)">ক্রিপ্টো</button>
@@ -1273,7 +1362,13 @@ const MT5_PAIRS = [
   { sym: "NAS100", name: "NAS100 (Nasdaq)", desc: "US Tech 100 Index", cat: "INDEX", icon: "NDX", digits: 2, pipSize: 0.1, spread: 14.0, presetType: "GOLD", yf: "^NDX", sq: null, bn: null, kr: null },
   { sym: "US500",  name: "US500 (S&P 500)", desc: "Standard & Poor's 500", cat: "INDEX", icon: "SPX", digits: 2, pipSize: 0.1, spread: 6.0, presetType: "STOCKS", yf: "^GSPC", sq: null, bn: null, kr: null },
   { sym: "AAPL",   name: "APPLE (AAPL)", desc: "Apple Inc. US Share", cat: "INDEX", icon: "APL", digits: 2, pipSize: 0.01, spread: 3.0, presetType: "STOCKS", yf: "AAPL", sq: null, bn: null, kr: null },
-  { sym: "TSLA",   name: "TESLA (TSLA)", desc: "Tesla Inc. US Share", cat: "INDEX", icon: "TSL", digits: 2, pipSize: 0.01, spread: 5.0, presetType: "STOCKS", yf: "TSLA", sq: null, bn: null, kr: null }
+  { sym: "TSLA",   name: "TESLA (TSLA)", desc: "Tesla Inc. US Share", cat: "INDEX", icon: "TSL", digits: 2, pipSize: 0.01, spread: 5.0, presetType: "STOCKS", yf: "TSLA", sq: null, bn: null, kr: null },
+
+  // ---- Energy: crude oil & natural gas (NYMEX/ICE front-month futures via Yahoo) ----
+  { sym: "USOIL",  name: "WTI CRUDE (USOIL)", desc: "Crude Oil WTI vs US Dollar", cat: "ENERGY", icon: "OIL", digits: 2, pipSize: 0.01, spread: 3.0, presetType: "ENERGY", yf: "CL=F", sq: null, bn: null, kr: null },
+  { sym: "UKOIL",  name: "BRENT CRUDE (UKOIL)", desc: "Brent Crude Oil vs US Dollar", cat: "ENERGY", icon: "BRT", digits: 2, pipSize: 0.01, spread: 3.5, presetType: "ENERGY", yf: "BZ=F", sq: null, bn: null, kr: null },
+  { sym: "NATGAS", name: "NATURAL GAS (NATGAS)", desc: "Natural Gas Henry Hub vs USD", cat: "ENERGY", icon: "GAS", digits: 3, pipSize: 0.001, spread: 3.0, presetType: "ENERGY", yf: "NG=F", sq: null, bn: null, kr: null },
+  { sym: "GASOLINE", name: "GASOLINE (RBOB)", desc: "RBOB Gasoline Futures vs USD", cat: "ENERGY", icon: "RBO", digits: 4, pipSize: 0.0001, spread: 2.5, presetType: "ENERGY", yf: "RB=F", sq: null, bn: null, kr: null }
 ];
 
 // Preset Generator matching Version 8.00 (1:1.6 Positive Risk-Reward + 9/21/200 EMA)
@@ -1344,6 +1439,14 @@ function buildAutoInputsForPair(p) {
     base.takeProfitPips = 320.0; // 1 : 1.6 RR
     base.trailingStartPips = 110.0;
     base.trailingStepPips = 30.0;
+  } else if (p.presetType === "ENERGY") {
+    base.slippagePips = 40;
+    base.maxSpreadPips = 0;
+    base.stopLossPips = 450.0;      // in points of the instrument
+    base.takeProfitPips = 720.0;    // 1 : 1.6 RR
+    base.trailingStartPips = 250.0;
+    base.trailingStepPips = 60.0;
+    base.signalTF = "15 Minutes (M15)";
   }
   return base;
 }
@@ -1574,6 +1677,8 @@ function calcATR(candles, period = 14) {
 function recalcPairAI(sym) {
   const st = pairState[sym];
   if (!st) return;
+  // Futures (oil/gas/indices) close at weekends — no gap means "market closed", not an error.
+  if (st.lastGapFill) { st.candles = st.lastGapFill; st.lastGapFill = null; }
   const p = st.meta;
   const inp = st.inputs;
   const cs = st.candles || [];
@@ -1581,6 +1686,20 @@ function recalcPairAI(sym) {
 
   // Not enough history yet (first load / feed not answered): mark as waiting instead of throwing.
   if (n < 25) {
+    // Futures (oil, gas, indices) don't trade at weekends — show a real "market closed" card.
+    const px = st.marketClosedPrice || st.liveBid || null;
+    if (px) {
+      st.analysis = {
+        price: Number(px), bid: Number(px), ask: null, marketClosed: true,
+        buyPct: 0, sellPct: 0, domDir: 0, domPct: 0, oppPct: 0,
+        canEnter: false, overextended: false, ema200Dir: 0, htfDir: 0, macdDir: 0,
+        rsiVal: 0, adxVal: 0, patternName: "মার্কেট বন্ধ",
+        slPips: 0, tpPips: 0, spreadPips: Number(st.meta.spread) || 0,
+        f0: 0, s0: 0, e200_0: 0
+      };
+      st.needBars = 25 - n;
+      return;
+    }
     st.analysis = null;
     st.needBars = 25 - n;
     return;
@@ -1840,7 +1959,7 @@ function showAllPairs() {
   });
 
   try { renderPairList(); } catch (e) {}
-  showToast("সব ২৪টি পেয়ার দেখানো হচ্ছে");
+  showToast(`সব ${MT5_PAIRS.length}টি পেয়ার দেখানো হচ্ছে`);
 }
 
 function clearSignalList() {
@@ -1960,6 +2079,37 @@ function renderPairList() {
     const cardClass = a.canEnter
       ? (isBuyDom ? "strong-buy" : "strong-sell")
       : "wait-card";
+
+    // Market closed (weekend / holiday gap): neutral card instead of fake BUY/SELL %
+    if (a.marketClosed === true) {
+      return `
+        <div class="pair-card wait-card" onclick="openPairDetail('${p.sym}')">
+          <div class="card-row-1">
+            <div class="sym-group">
+              <div class="sym-icon">${p.icon}</div>
+              <div style="min-width:0;">
+                <div class="sym-name">
+                  <span>${p.name}</span>
+                  <span class="rank-badge rank-inline" style="background:#1e293b;border-color:#475569;color:#cbd5e1;">⏸ বাজার বন্ধ</span>
+                </div>
+                <div class="sym-desc">${p.desc} • Auto Input</div>
+              </div>
+            </div>
+          </div>
+          <div class="price-row">
+            <div class="price-bid-ask">
+              <span class="price-tag buy-txt">LAST</span>
+              <span class="live-price">${Number(a.price).toFixed(p.digits)}</span>
+            </div>
+            <div class="price-meta">নতুন ক্যান্ডেল আসেনি · ${st.liveSource || 'LIVE'}</div>
+          </div>
+          <div class="card-footer">
+            <span class="verdict-badge verdict-wait">⏸ বাজার বন্ধ — খোলা হলে সিগন্যাল আসবে</span>
+            <span class="ai-mini-tags">${(inp.signalTF || 'M15').split(' ')[0]} · Sp:${(a.spreadPips !== undefined ? a.spreadPips : p.spread)}p</span>
+          </div>
+        </div>
+      `;
+    }
 
     let verdictHTML = "";
     if (a.canEnter && isBuyDom) {
@@ -2695,6 +2845,9 @@ async function refreshAllLiveMarket(manualClick = false) {
                 last.close = Number(item.bid);
                 if (last.close > last.high) last.high = last.close;
                 if (last.close < last.low) last.low = last.close;
+              } else if (item.bid && !(item.candles && item.candles.length)) {
+                // No fresh candles (weekend / holiday gap) -> keep the last known price
+                st.marketClosedPrice = Number(item.bid);
               }
               if (item.spread) st.meta.spread = Number(item.spread);
               if (item.bid) st.liveBid = Number(item.bid);
@@ -2958,6 +3111,87 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   });
 }
+</script>
+<div class="install-bar" id="installBar">
+  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v3.1.0.apk"
+     onclick="return downloadApk(this, event)">
+    <span class="apk-ico">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#34d399" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v11" />
+        <path d="M7.5 9.5 12 14l4.5-4.5" />
+        <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+      </svg>
+    </span>
+    <span class="apk-txt">
+      <span class="apk-title">মোবাইল অ্যাপ ইনস্টল করুন (APK)</span>
+      <span class="apk-sub" id="apkSub">Android · কোনো Play Store লাগবে না</span>
+    </span>
+    <span class="apk-dl" id="apkDl">DOWNLOAD ⬇</span>
+  </a>
+  <div id="apkStatus" style="display:none;margin-top:6px;font-size:10.5px;font-weight:700;line-height:1.5;"></div>
+</div>
+<script>
+// ---- Android APK download (bottom bar) ----
+const APK_PATH = "/app/brightsignal.apk";
+const APK_NAME = "BrightSignal-v3.1.0.apk";
+
+function apkStatus(msg, color) {
+  const el = document.getElementById("apkStatus");
+  if (!el) { if (color) console.log("[APK]", msg); return; }
+  el.style.display = "block";
+  el.style.color = color || "#fbbf24";
+  el.textContent = msg;
+}
+
+function downloadApk(btn, ev) {
+  // Inside the installed APK itself there is nothing to download.
+  if (location.protocol === "file:") {
+    showToast("আপনি ইতিমধ্যে মোবাইল অ্যাপেই আছেন ✅");
+    if (ev) ev.preventDefault();
+    return false;
+  }
+  showToast("APK ডাউনলোড শুরু হচ্ছে…");
+  const dl = document.getElementById("apkDl");
+  const sub = document.getElementById("apkSub");
+  if (dl) dl.textContent = "DOWNLOADING…";
+  if (sub) sub.textContent = "ডাউনলোড হচ্ছে — একটু অপেক্ষা করুন";
+  setTimeout(() => {
+    if (dl) dl.textContent = "DOWNLOAD ⬇";
+    if (sub) sub.textContent = "Android · কোনো Play Store লাগবে না";
+  }, 8000);
+  return true;   // let the browser follow the <a href> naturally
+}
+
+// Self-check: is the APK really on the server? Tells the user exactly what is wrong.
+async function checkApk() {
+  if (location.protocol === "file:") return;
+  try {
+    const r = await fetch(APK_PATH, { method: "HEAD", cache: "no-store" });
+    const len = Number(r.headers.get("content-length") || 0);
+    const ct = r.headers.get("content-type") || "?";
+    if (r.status !== 200) {
+      apkStatus(`⚠️ APK ফাইল সার্ভারে নেই (HTTP ${r.status}) — ফাইলটা app/brightsignal.apk পাথে আপলোড করুন`, "#f87171");
+      if (typeof showToast === "function") showToast("APK ফাইল আপলোড হয়নি: app/brightsignal.apk");
+    } else if (len && len < 20000) {
+      apkStatus(`⚠️ APK ফাইলটা অসম্পূর্ণ (${len} বাইট) — আবার আপলোড করুন`, "#f87171");
+    } else {
+      const sizeTxt = len > 0 ? `${(len / 1024).toFixed(0)} KB` : "45 KB";
+      apkStatus(`✅ APK প্রস্তুত · ${sizeTxt} · ${ct.includes("android") ? "Android package" : ct}`, "#34d399");
+      setTimeout(() => { const el = document.getElementById("apkStatus"); if (el) el.style.display = "none"; }, 5000);
+    }
+  } catch (e) {
+    apkStatus("⚠️ APK চেক করা গেল না (নেটওয়ার্ক)", "#f87171");
+  }
+}
+
+// Hide the bar inside the installed APK, then verify the file in the background.
+window.addEventListener("load", () => {
+  const bar = document.getElementById("installBar");
+  if (!bar) return;
+  if (location.protocol === "file:") { bar.style.display = "none"; return; }  // already the installed APK
+  checkApk();
+});
 </script>
 </body>
 </html>
