@@ -2158,6 +2158,11 @@ function recalcPairAI(sym) {
                     && quality >= 72
                     && !overextended);
 
+  const pipSz = Number(p.pipSize) || 0.0001;
+  const askPx = bid + (Number(p.spread) || 0) * pipSz;
+  const tpPx  = (domDir > 0 ? askPx + tpPips * pipSz : bid - tpPips * pipSz);
+  const slPx  = (domDir > 0 ? askPx - slPips * pipSz : bid + slPips * pipSz);
+
   st.analysis = {
     price: bid,
     buyPct,
@@ -2190,6 +2195,8 @@ function recalcPairAI(sym) {
     run,
     slPips,
     tpPips,
+    tpPrice: tpPx,          // v5.1: TP shown as a real price, not pips
+    slPrice: slPx,          // v5.1: SL shown as a real price
     spreadPips: Number(p.spread) || 0,
     ask: bid + (Number(p.spread) || 0) * (p.pipSize || 0.0001),
     f0,
@@ -2513,7 +2520,7 @@ function renderPairList() {
           <span>${a.agree}/10 ফ্যাক্টর</span>
           <span>· ${a.emaCross}</span>
           <span>· ADX ${a.adxVal}</span>
-          <span>· TP ${a.tpPips}p</span>
+          <span>· TP ${Number(a.tpPrice || 0).toFixed(st.meta.digits)}</span>
           ${a.session ? `<span>· ${a.session}</span>` : ``}
         </div>
         <div class="factor-row">
@@ -2767,7 +2774,7 @@ function openPosition(st, dir) {
     openedAt: Date.now(), peak: entry, beMoved: false, grade: a.grade, quality: a.quality,
     sym: st.meta.sym
   };
-  b.log.unshift({ t: Date.now(), txt: `${dir > 0 ? "BUY" : "SELL"} ${lots} @ ${entry.toFixed(st.meta.digits)} · SL ${slPips}p · TP ${tpPips}p · গ্রেড ${a.grade}` });
+  b.log.unshift({ t: Date.now(), txt: `${dir > 0 ? "BUY" : "SELL"} ${lots} @ ${entry.toFixed(st.meta.digits)} · TP ${tp.toFixed(st.meta.digits)} · SL ${sl.toFixed(st.meta.digits)} (${tpPips}p/${slPips}p) · গ্রেড ${a.grade}` });
   if (typeof showToast === "function") showToast(`${st.meta.sym}: ${dir > 0 ? "BUY" : "SELL"} ওপেন — ${lots} লট · গ্রেড ${a.grade}`);
   return b.position;
 }
@@ -3087,7 +3094,7 @@ function renderDetailSheet() {
       55% TP Zero-Loss Lock: ${inp.useTrailingStop ? 'ON' : 'OFF'} | Spread:${p.spread}p
     </div>
     <div class="st-line" style="background:#064e3b;color:#a7f3d0;font-weight:700;">
-      1:1.6 RR TP:${a.tpPips}p (1.6x Bigger!) | SL:${a.slPips}p
+      1:1.6 RR TP $${Number(a.tpPrice||0).toFixed(p.digits)} | SL $${Number(a.slPrice||0).toFixed(p.digits)} (${a.tpPips}p/${a.slPips}p)
     </div>
 
   `;
@@ -3441,7 +3448,7 @@ function renderAITab(st, p, inp, a) {
     <div class="factor-card">
       <div class="factor-hdr">
         <span>৩. ১ : ১.৬ রিস্ক-রিওয়ার্ড (লসের চেয়ে লাভ ১.৬ গুণ বড়)</span>
-        <span style="color:#34d399">TP: ${a.tpPips}p | SL: ${a.slPips}p</span>
+        <span style="color:#34d399">TP $${Number(a.tpPrice||0).toFixed(st.meta.digits)} · SL $${Number(a.slPrice||0).toFixed(st.meta.digits)} · ${a.tpPips}p/${a.slPips}p</span>
       </div>
       <div class="factor-sub">৫৫% লাভে গেলে Zero-Loss Break-Even লক হবে এবং ৭৮%+ শক্তিতে TP নিজে নিজে বাড়বে।</div>
     </div>
@@ -3695,7 +3702,7 @@ async function refreshAllLiveMarket(manualClick = false) {
             55% TP Zero-Loss Lock: ${inp.useTrailingStop ? 'ON' : 'OFF'} | Spread:${p.spread}p
           </div>
           <div class="st-line" style="background:#064e3b;color:#a7f3d0;font-weight:700;">
-            1:1.6 RR TP:${a.tpPips}p (1.6x Bigger!) | SL:${a.slPips}p
+            1:1.6 RR TP $${Number(a.tpPrice||0).toFixed(p.digits)} | SL $${Number(a.slPrice||0).toFixed(p.digits)} (${a.tpPips}p/${a.slPips}p)
           </div>
         `;
       }
@@ -3846,7 +3853,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <div class="install-bar" id="installBar">
-  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.0.0.apk"
+  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.1.0.apk"
      onclick="return downloadApk(this, event)">
     <span class="apk-ico">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#34d399" stroke-width="2"
@@ -3867,7 +3874,7 @@ if ("serviceWorker" in navigator) {
 <script>
 // ---- Android APK download (bottom bar) ----
 const APK_PATH = "/app/brightsignal.apk";
-const APK_NAME = "BrightSignal-v5.0.0.apk";
+const APK_NAME = "BrightSignal-v5.1.0.apk";
 
 function apkStatus(msg, color) {
   const el = document.getElementById("apkStatus");
