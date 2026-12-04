@@ -2521,6 +2521,7 @@ function renderPairList() {
           <span>· ${a.emaCross}</span>
           <span>· ADX ${a.adxVal}</span>
           <span>· TP ${Number(a.tpPrice || 0).toFixed(st.meta.digits)}</span>
+          <span>· SL ${Number(a.slPrice || 0).toFixed(st.meta.digits)}</span>
           ${a.session ? `<span>· ${a.session}</span>` : ``}
         </div>
         <div class="factor-row">
@@ -3094,7 +3095,7 @@ function renderDetailSheet() {
       55% TP Zero-Loss Lock: ${inp.useTrailingStop ? 'ON' : 'OFF'} | Spread:${p.spread}p
     </div>
     <div class="st-line" style="background:#064e3b;color:#a7f3d0;font-weight:700;">
-      1:1.6 RR TP $${Number(a.tpPrice||0).toFixed(p.digits)} | SL $${Number(a.slPrice||0).toFixed(p.digits)} (${a.tpPips}p/${a.slPips}p)
+      TP $${Number(a.tpPrice||0).toFixed(p.digits)} (${a.tpPips}p) | SL $${Number(a.slPrice||0).toFixed(p.digits)} (${a.slPips}p) · 1:1.6 RR
     </div>
 
   `;
@@ -3448,7 +3449,7 @@ function renderAITab(st, p, inp, a) {
     <div class="factor-card">
       <div class="factor-hdr">
         <span>৩. ১ : ১.৬ রিস্ক-রিওয়ার্ড (লসের চেয়ে লাভ ১.৬ গুণ বড়)</span>
-        <span style="color:#34d399">TP $${Number(a.tpPrice||0).toFixed(st.meta.digits)} · SL $${Number(a.slPrice||0).toFixed(st.meta.digits)} · ${a.tpPips}p/${a.slPips}p</span>
+        <span style="color:#34d399">TP $${Number(a.tpPrice||0).toFixed(st.meta.digits)} (${a.tpPips}p)</span> · <span style="color:#fb7185">SL $${Number(a.slPrice||0).toFixed(st.meta.digits)} (${a.slPips}p)</span>
       </div>
       <div class="factor-sub">৫৫% লাভে গেলে Zero-Loss Break-Even লক হবে এবং ৭৮%+ শক্তিতে TP নিজে নিজে বাড়বে।</div>
     </div>
@@ -3702,7 +3703,7 @@ async function refreshAllLiveMarket(manualClick = false) {
             55% TP Zero-Loss Lock: ${inp.useTrailingStop ? 'ON' : 'OFF'} | Spread:${p.spread}p
           </div>
           <div class="st-line" style="background:#064e3b;color:#a7f3d0;font-weight:700;">
-            1:1.6 RR TP $${Number(a.tpPrice||0).toFixed(p.digits)} | SL $${Number(a.slPrice||0).toFixed(p.digits)} (${a.tpPips}p/${a.slPips}p)
+            TP $${Number(a.tpPrice||0).toFixed(p.digits)} (${a.tpPips}p) | SL $${Number(a.slPrice||0).toFixed(p.digits)} (${a.slPips}p) · 1:1.6 RR
           </div>
         `;
       }
@@ -3853,7 +3854,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <div class="install-bar" id="installBar">
-  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.1.0.apk"
+  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.2.0.apk"
      onclick="return downloadApk(this, event)">
     <span class="apk-ico">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#34d399" stroke-width="2"
@@ -3874,7 +3875,7 @@ if ("serviceWorker" in navigator) {
 <script>
 // ---- Android APK download (bottom bar) ----
 const APK_PATH = "/app/brightsignal.apk";
-const APK_NAME = "BrightSignal-v5.1.0.apk";
+const APK_NAME = "BrightSignal-v5.2.0.apk";
 
 function apkStatus(msg, color) {
   const el = document.getElementById("apkStatus");
