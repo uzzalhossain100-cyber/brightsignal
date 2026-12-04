@@ -239,6 +239,29 @@
     gap: 9px;
   }
 
+  .mkt-money-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+    margin: 7px 0 6px;
+  }
+  .mkt-money-row .mm-cell {
+    background: #0b1220; border: 1px solid #1e3a5f; border-radius: 8px;
+    padding: 5px 8px; display: flex; flex-direction: column; gap: 1px;
+  }
+  .mkt-money-row .k { font-size: 9px; color: #93c5fd; font-weight: 800; }
+  .mkt-money-row .v { font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .mkt-money-row .v.tp { color: #34d399; }
+  .mkt-money-row .v.sl { color: #fb7185; }
+  .mkt-money-row .s { font-size: 9px; color: #64748b; }
+  .card-money-row {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    margin: 6px 0 4px; padding: 5px 8px; border-radius: 8px;
+    background: #0b1220; border: 1px dashed #1e3a5f;
+    font-size: 10px; font-variant-numeric: tabular-nums;
+  }
+  .card-money-row .cm-tag { color: #93c5fd; font-weight: 900; }
+  .card-money-row .cm-tp  { color: #34d399; font-weight: 900; }
+  .card-money-row .cm-sl  { color: #fb7185; font-weight: 900; }
+  .card-money-row .cm-px  { color: #64748b; margin-left: auto; font-size: 9.5px; }
   .card-meta-line {
     display: flex;
     flex-wrap: wrap;
@@ -2471,7 +2494,7 @@ function renderPairList() {
             <div style="min-width:0;">
               <div class="sym-name">
                 <span>${p.name}</span>
-                ${st.botRunning ? `<span class="bot-on-tag">[ON] ${(() => { try { const bb = ensureBot(st); const ss = botStats(bb); const fl = bb.position ? pipPL(bb.position.dir, bb.position.entry, st.analysis.price, bb.position.pip) * bb.position.lots * 10 : 0; const tot = ss.totalPL + fl; return (tot >= 0 ? "+" : "") + tot.toFixed(0) + "$"; } catch (e) { return "RUNNING"; } })()}</span>` : ``}
+                ${st.botRunning ? `<span class="bot-on-tag">[ON] ${(() => { try { const bb = ensureBot(st); const ss = botStats(bb); const fl = bb.position ? pipPL(bb.position.dir, bb.position.entry, st.analysis.price, bb.position.pip) * bb.position.lots * pipValuePerLot(st) : 0; const tot = ss.totalPL + fl; return (tot >= 0 ? "+" : "") + tot.toFixed(0) + "$"; } catch (e) { return "RUNNING"; } })()}</span>` : ``}
                 <span class="${rankCls} rank-inline">${rankTxt}</span>
               </div>
               <div class="sym-desc">${p.desc} • ${st.isAuto ? 'Auto Input' : 'Custom Input'}</div>
@@ -2517,13 +2540,25 @@ function renderPairList() {
         <div class="card-footer">
           ${verdictHTML}
         </div>
+        ${(() => {
+          try {
+            const bb = ensureBot(st);
+            const mlot = Math.max(0.01, Number(bb.minLot) || 0.01);
+            const tpUsd = moneyFor(st, a.tpPips, mlot);
+            const slUsd = moneyFor(st, a.slPips, mlot);
+            return `<div class="card-money-row">
+              <span class="cm-tag">⚡ ${mlot.toFixed(2)} লটে</span>
+              <span class="cm-tp">TP +$${tpUsd.toFixed(2)}</span>
+              <span class="cm-sl">SL -$${slUsd.toFixed(2)}</span>
+              <span class="cm-px">${Number(a.tpPrice||0).toFixed(p.digits)} / ${Number(a.slPrice||0).toFixed(p.digits)}</span>
+            </div>`;
+          } catch (e) { return ""; }
+        })()}
         <div class="card-meta-line">
           <span class="grade-pill" style="color:${a.gradeColor};border-color:${a.gradeColor}">গ্রেড ${a.grade}</span>
           <span>${a.agree}/10 ফ্যাক্টর</span>
           <span>· ${a.emaCross}</span>
           <span>· ADX ${a.adxVal}</span>
-          <span>· TP ${Number(a.tpPrice || 0).toFixed(st.meta.digits)}</span>
-          <span>· SL ${Number(a.slPrice || 0).toFixed(st.meta.digits)}</span>
           ${a.session ? `<span>· ${a.session}</span>` : ``}
         </div>
         <div class="factor-row">
@@ -2595,6 +2630,16 @@ function renderMarketPriceStrip(st) {
       <div class="mkt-meta-cell"><span class="k">200 EMA</span><span class="v" style="color:${a.ema200Dir > 0 ? '#34d399' : '#fb7185'}">${a.ema200Dir > 0 ? 'BUY' : 'SELL'}</span></div>
       <div class="mkt-meta-cell"><span class="k">RSI / ADX</span><span class="v">${a.rsiVal} / ${a.adxVal}</span></div>
     </div>
+    ${(() => {
+      try {
+        const bb = ensureBot(st);
+        const mlot = Math.max(0.01, Number(bb.minLot) || 0.01);
+        return `<div class="mkt-money-row">
+          <div class="mm-cell"><span class="k">⚡ ${mlot.toFixed(2)} লটে TP</span><span class="v tp">+$${moneyFor(st, a.tpPips, mlot).toFixed(2)}</span><span class="s">${a.tpPips}p · ${Number(a.tpPrice||0).toFixed(dec)}</span></div>
+          <div class="mm-cell"><span class="k">SL</span><span class="v sl">-$${moneyFor(st, a.slPips, mlot).toFixed(2)}</span><span class="s">${a.slPips}p · ${Number(a.slPrice||0).toFixed(dec)}</span></div>
+        </div>`;
+      } catch (e) { return ""; }
+    })()}
     <div class="mkt-sync-line">
       <span>🟢 LIVE DATA • ${srcStr}</span>
       <span>${updatedStr} • ${fmtAge(st.dataAgeSec)}</span>
@@ -3928,7 +3973,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <div class="install-bar" id="installBar">
-  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.3.0.apk"
+  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.4.0.apk"
      onclick="return downloadApk(this, event)">
     <span class="apk-ico">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#34d399" stroke-width="2"
@@ -3949,7 +3994,7 @@ if ("serviceWorker" in navigator) {
 <script>
 // ---- Android APK download (bottom bar) ----
 const APK_PATH = "/app/brightsignal.apk";
-const APK_NAME = "BrightSignal-v5.3.0.apk";
+const APK_NAME = "BrightSignal-v5.4.0.apk";
 
 function apkStatus(msg, color) {
   const el = document.getElementById("apkStatus");
