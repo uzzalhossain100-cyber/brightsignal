@@ -1448,35 +1448,35 @@
 const REAL_MARKET_SNAPSHOT = /*SNAPSHOT*/{};
 
 const MT5_PAIRS = [
-  { sym: "XAUUSD", name: "GOLD (XAUUSD)", desc: "Spot Gold vs US Dollar", cat: "METAL", icon: "AU", digits: 2, pipSize: 0.1, spread: 35.0, presetType: "GOLD", yf: "GC=F", sq: "XAU/USD", bn: "PAXGUSDT", kr: null },
-  { sym: "EURUSD", name: "EURUSD", desc: "Euro vs US Dollar", cat: "MAJOR", icon: "EU", digits: 5, pipSize: 0.0001, spread: 1.2, presetType: "FOREX", yf: "EURUSD=X", sq: "EUR/USD", bn: "EURUSDT", kr: "EURUSD" },
-  { sym: "GBPUSD", name: "GBPUSD", desc: "Great Britain Pound vs USD", cat: "MAJOR", icon: "GB", digits: 5, pipSize: 0.0001, spread: 1.5, presetType: "FOREX", yf: "GBPUSD=X", sq: "GBP/USD", bn: null, kr: "GBPUSD" },
-  { sym: "USDJPY", name: "USDJPY", desc: "US Dollar vs Japanese Yen", cat: "MAJOR", icon: "JP", digits: 3, pipSize: 0.01, spread: 1.3, presetType: "FOREX", yf: "JPY=X", sq: "USD/JPY", bn: null, kr: "USDJPY" },
-  { sym: "BTCUSD", name: "BITCOIN (BTCUSD)", desc: "Bitcoin vs US Dollar", cat: "CRYPTO", icon: "₿", digits: 2, pipSize: 1.0, spread: 45.0, presetType: "BITCOIN", yf: "BTC-USD", sq: null, bn: "BTCUSDT", kr: null },
-  { sym: "ETHUSD", name: "ETHEREUM (ETHUSD)", desc: "Ethereum vs US Dollar", cat: "CRYPTO", icon: "Ξ", digits: 2, pipSize: 0.1, spread: 18.0, presetType: "ETHEREUM", yf: "ETH-USD", sq: null, bn: "ETHUSDT", kr: null },
-  { sym: "XAGUSD", name: "SILVER (XAGUSD)", desc: "Spot Silver vs US Dollar", cat: "METAL", icon: "AG", digits: 3, pipSize: 0.01, spread: 2.4, presetType: "SILVER", yf: "SI=F", sq: "XAG/USD", bn: null, kr: null },
-  { sym: "AUDUSD", name: "AUDUSD", desc: "Australian Dollar vs USD", cat: "MAJOR", icon: "AU$", digits: 5, pipSize: 0.0001, spread: 1.4, presetType: "FOREX", yf: "AUDUSD=X", sq: "AUD/USD", bn: "AUDUSDT", kr: "AUDUSD" },
-  { sym: "USDCAD", name: "USDCAD", desc: "US Dollar vs Canadian Dollar", cat: "MAJOR", icon: "CA", digits: 5, pipSize: 0.0001, spread: 1.6, presetType: "FOREX", yf: "CAD=X", sq: "USD/CAD", bn: null, kr: "USDCAD" },
-  { sym: "USDCHF", name: "USDCHF", desc: "US Dollar vs Swiss Franc", cat: "MAJOR", icon: "CH", digits: 5, pipSize: 0.0001, spread: 1.5, presetType: "FOREX", yf: "CHF=X", sq: "USD/CHF", bn: null, kr: "USDCHF" },
-  { sym: "NZDUSD", name: "NZDUSD", desc: "New Zealand Dollar vs USD", cat: "MAJOR", icon: "NZ", digits: 5, pipSize: 0.0001, spread: 1.7, presetType: "FOREX", yf: "NZDUSD=X", sq: "NZD/USD", bn: null, kr: null },
-  { sym: "GBPJPY", name: "GBPJPY", desc: "Pound vs Japanese Yen", cat: "CROSS", icon: "GJ", digits: 3, pipSize: 0.01, spread: 2.2, presetType: "FOREX", yf: "GBPJPY=X", sq: "GBP/JPY", bn: null, kr: null },
-  { sym: "EURJPY", name: "EURJPY", desc: "Euro vs Japanese Yen", cat: "CROSS", icon: "EJ", digits: 3, pipSize: 0.01, spread: 1.8, presetType: "FOREX", yf: "EURJPY=X", sq: "EUR/JPY", bn: null, kr: "EURJPY" },
-  { sym: "EURGBP", name: "EURGBP", desc: "Euro vs Great Britain Pound", cat: "CROSS", icon: "EG", digits: 5, pipSize: 0.0001, spread: 1.4, presetType: "FOREX", yf: "EURGBP=X", sq: "EUR/GBP", bn: null, kr: "EURGBP" },
-  { sym: "AUDJPY", name: "AUDJPY", desc: "Australian Dollar vs Yen", cat: "CROSS", icon: "AJ", digits: 3, pipSize: 0.01, spread: 1.9, presetType: "FOREX", yf: "AUDJPY=X", sq: "AUD/JPY", bn: null, kr: "AUDJPY" },
-  { sym: "EURAUD", name: "EURAUD", desc: "Euro vs Australian Dollar", cat: "CROSS", icon: "EA", digits: 5, pipSize: 0.0001, spread: 2.1, presetType: "FOREX", yf: "EURAUD=X", sq: "EUR/AUD", bn: null, kr: "EURAUD" },
-  { sym: "GBPAUD", name: "GBPAUD", desc: "Pound vs Australian Dollar", cat: "CROSS", icon: "GA", digits: 5, pipSize: 0.0001, spread: 2.5, presetType: "FOREX", yf: "GBPAUD=X", sq: "GBP/AUD", bn: null, kr: null },
-  { sym: "SOLUSD", name: "SOLANA (SOLUSD)", desc: "Solana vs US Dollar", cat: "CRYPTO", icon: "SOL", digits: 2, pipSize: 0.1, spread: 4.0, presetType: "STOCKS", yf: "SOL-USD", sq: null, bn: "SOLUSDT", kr: null },
-  { sym: "XRPUSD", name: "RIPPLE (XRPUSD)", desc: "Ripple vs US Dollar", cat: "CRYPTO", icon: "XRP", digits: 4, pipSize: 0.001, spread: 2.0, presetType: "FOREX", yf: "XRP-USD", sq: null, bn: "XRPUSDT", kr: null },
-  { sym: "US30",   name: "US30 (Dow Jones)", desc: "Wall Street 30 Index", cat: "INDEX", icon: "DJ", digits: 2, pipSize: 0.1, spread: 18.0, presetType: "GOLD", yf: "^DJI", sq: null, bn: null, kr: null },
-  { sym: "NAS100", name: "NAS100 (Nasdaq)", desc: "US Tech 100 Index", cat: "INDEX", icon: "NDX", digits: 2, pipSize: 0.1, spread: 14.0, presetType: "GOLD", yf: "^NDX", sq: null, bn: null, kr: null },
-  { sym: "US500",  name: "US500 (S&P 500)", desc: "Standard & Poor's 500", cat: "INDEX", icon: "SPX", digits: 2, pipSize: 0.1, spread: 6.0, presetType: "STOCKS", yf: "^GSPC", sq: null, bn: null, kr: null },
-  { sym: "AAPL",   name: "APPLE (AAPL)", desc: "Apple Inc. US Share", cat: "INDEX", icon: "APL", digits: 2, pipSize: 0.01, spread: 3.0, presetType: "STOCKS", yf: "AAPL", sq: null, bn: null, kr: null },
-  { sym: "TSLA",   name: "TESLA (TSLA)", desc: "Tesla Inc. US Share", cat: "INDEX", icon: "TSL", digits: 2, pipSize: 0.01, spread: 5.0, presetType: "STOCKS", yf: "TSLA", sq: null, bn: null, kr: null },
+  { sym: "XAUUSD", name: "GOLD (XAUUSD)", desc: "Spot Gold vs US Dollar", cat: "METAL", icon: "AU", digits: 2, pipValuePerLot: 10, pipSize: 0.1, spread: 35.0, presetType: "GOLD", yf: "GC=F", sq: "XAU/USD", bn: "PAXGUSDT", kr: null },
+  { sym: "EURUSD", name: "EURUSD", desc: "Euro vs US Dollar", cat: "MAJOR", icon: "EU", digits: 5, pipValuePerLot: 10, pipSize: 0.0001, spread: 1.2, presetType: "FOREX", yf: "EURUSD=X", sq: "EUR/USD", bn: "EURUSDT", kr: "EURUSD" },
+  { sym: "GBPUSD", name: "GBPUSD", desc: "Great Britain Pound vs USD", cat: "MAJOR", icon: "GB", digits: 5, pipValuePerLot: 10, pipSize: 0.0001, spread: 1.5, presetType: "FOREX", yf: "GBPUSD=X", sq: "GBP/USD", bn: null, kr: "GBPUSD" },
+  { sym: "USDJPY", name: "USDJPY", desc: "US Dollar vs Japanese Yen", cat: "MAJOR", icon: "JP", digits: 3, pipValuePerLot: 10, pipSize: 0.01, spread: 1.3, presetType: "FOREX", yf: "JPY=X", sq: "USD/JPY", bn: null, kr: "USDJPY" },
+  { sym: "BTCUSD", name: "BITCOIN (BTCUSD)", desc: "Bitcoin vs US Dollar", cat: "CRYPTO", icon: "₿", digits: 2, pipValuePerLot: 1, pipSize: 1.0, spread: 45.0, presetType: "BITCOIN", yf: "BTC-USD", sq: null, bn: "BTCUSDT", kr: null },
+  { sym: "ETHUSD", name: "ETHEREUM (ETHUSD)", desc: "Ethereum vs US Dollar", cat: "CRYPTO", icon: "Ξ", digits: 2, pipValuePerLot: 1, pipSize: 0.1, spread: 18.0, presetType: "ETHEREUM", yf: "ETH-USD", sq: null, bn: "ETHUSDT", kr: null },
+  { sym: "XAGUSD", name: "SILVER (XAGUSD)", desc: "Spot Silver vs US Dollar", cat: "METAL", icon: "AG", digits: 3, pipValuePerLot: 50, pipSize: 0.01, spread: 2.4, presetType: "SILVER", yf: "SI=F", sq: "XAG/USD", bn: null, kr: null },
+  { sym: "AUDUSD", name: "AUDUSD", desc: "Australian Dollar vs USD", cat: "MAJOR", icon: "AU$", digits: 5, pipValuePerLot: 10, pipSize: 0.0001, spread: 1.4, presetType: "FOREX", yf: "AUDUSD=X", sq: "AUD/USD", bn: "AUDUSDT", kr: "AUDUSD" },
+  { sym: "USDCAD", name: "USDCAD", desc: "US Dollar vs Canadian Dollar", cat: "MAJOR", icon: "CA", digits: 5, pipValuePerLot: 10, pipSize: 0.0001, spread: 1.6, presetType: "FOREX", yf: "CAD=X", sq: "USD/CAD", bn: null, kr: "USDCAD" },
+  { sym: "USDCHF", name: "USDCHF", desc: "US Dollar vs Swiss Franc", cat: "MAJOR", icon: "CH", digits: 5, pipValuePerLot: 10, pipSize: 0.0001, spread: 1.5, presetType: "FOREX", yf: "CHF=X", sq: "USD/CHF", bn: null, kr: "USDCHF" },
+  { sym: "NZDUSD", name: "NZDUSD", desc: "New Zealand Dollar vs USD", cat: "MAJOR", icon: "NZ", digits: 5, pipValuePerLot: 10, pipSize: 0.0001, spread: 1.7, presetType: "FOREX", yf: "NZDUSD=X", sq: "NZD/USD", bn: null, kr: null },
+  { sym: "GBPJPY", name: "GBPJPY", desc: "Pound vs Japanese Yen", cat: "CROSS", icon: "GJ", digits: 3, pipValuePerLot: 10, pipSize: 0.01, spread: 2.2, presetType: "FOREX", yf: "GBPJPY=X", sq: "GBP/JPY", bn: null, kr: null },
+  { sym: "EURJPY", name: "EURJPY", desc: "Euro vs Japanese Yen", cat: "CROSS", icon: "EJ", digits: 3, pipValuePerLot: 10, pipSize: 0.01, spread: 1.8, presetType: "FOREX", yf: "EURJPY=X", sq: "EUR/JPY", bn: null, kr: "EURJPY" },
+  { sym: "EURGBP", name: "EURGBP", desc: "Euro vs Great Britain Pound", cat: "CROSS", icon: "EG", digits: 5, pipValuePerLot: 10, pipSize: 0.0001, spread: 1.4, presetType: "FOREX", yf: "EURGBP=X", sq: "EUR/GBP", bn: null, kr: "EURGBP" },
+  { sym: "AUDJPY", name: "AUDJPY", desc: "Australian Dollar vs Yen", cat: "CROSS", icon: "AJ", digits: 3, pipValuePerLot: 10, pipSize: 0.01, spread: 1.9, presetType: "FOREX", yf: "AUDJPY=X", sq: "AUD/JPY", bn: null, kr: "AUDJPY" },
+  { sym: "EURAUD", name: "EURAUD", desc: "Euro vs Australian Dollar", cat: "CROSS", icon: "EA", digits: 5, pipValuePerLot: 10, pipSize: 0.0001, spread: 2.1, presetType: "FOREX", yf: "EURAUD=X", sq: "EUR/AUD", bn: null, kr: "EURAUD" },
+  { sym: "GBPAUD", name: "GBPAUD", desc: "Pound vs Australian Dollar", cat: "CROSS", icon: "GA", digits: 5, pipValuePerLot: 10, pipSize: 0.0001, spread: 2.5, presetType: "FOREX", yf: "GBPAUD=X", sq: "GBP/AUD", bn: null, kr: null },
+  { sym: "SOLUSD", name: "SOLANA (SOLUSD)", desc: "Solana vs US Dollar", cat: "CRYPTO", icon: "SOL", digits: 2, pipValuePerLot: 1, pipSize: 0.1, spread: 4.0, presetType: "STOCKS", yf: "SOL-USD", sq: null, bn: "SOLUSDT", kr: null },
+  { sym: "XRPUSD", name: "RIPPLE (XRPUSD)", desc: "Ripple vs US Dollar", cat: "CRYPTO", icon: "XRP", digits: 4, pipValuePerLot: 1, pipSize: 0.001, spread: 2.0, presetType: "FOREX", yf: "XRP-USD", sq: null, bn: "XRPUSDT", kr: null },
+  { sym: "US30",   name: "US30 (Dow Jones)", desc: "Wall Street 30 Index", cat: "INDEX", icon: "DJ", digits: 2, pipValuePerLot: 1, pipSize: 0.1, spread: 18.0, presetType: "GOLD", yf: "^DJI", sq: null, bn: null, kr: null },
+  { sym: "NAS100", name: "NAS100 (Nasdaq)", desc: "US Tech 100 Index", cat: "INDEX", icon: "NDX", digits: 2, pipValuePerLot: 1, pipSize: 0.1, spread: 14.0, presetType: "GOLD", yf: "^NDX", sq: null, bn: null, kr: null },
+  { sym: "US500",  name: "US500 (S&P 500)", desc: "Standard & Poor's 500", cat: "INDEX", icon: "SPX", digits: 2, pipValuePerLot: 1, pipSize: 0.1, spread: 6.0, presetType: "STOCKS", yf: "^GSPC", sq: null, bn: null, kr: null },
+  { sym: "AAPL",   name: "APPLE (AAPL)", desc: "Apple Inc. US Share", cat: "INDEX", icon: "APL", digits: 2, pipValuePerLot: 1, pipSize: 0.01, spread: 3.0, presetType: "STOCKS", yf: "AAPL", sq: null, bn: null, kr: null },
+  { sym: "TSLA",   name: "TESLA (TSLA)", desc: "Tesla Inc. US Share", cat: "INDEX", icon: "TSL", digits: 2, pipValuePerLot: 1, pipSize: 0.01, spread: 5.0, presetType: "STOCKS", yf: "TSLA", sq: null, bn: null, kr: null },
 
   // ---- Energy: crude oil & natural gas (NYMEX/ICE front-month futures via Yahoo) ----
-  { sym: "USOIL",  name: "WTI CRUDE (USOIL)", desc: "Crude Oil WTI vs US Dollar", cat: "ENERGY", icon: "OIL", digits: 2, pipSize: 0.01, spread: 3.0, presetType: "ENERGY", yf: "CL=F", sq: null, bn: null, kr: null },
-  { sym: "UKOIL",  name: "BRENT CRUDE (UKOIL)", desc: "Brent Crude Oil vs US Dollar", cat: "ENERGY", icon: "BRT", digits: 2, pipSize: 0.01, spread: 3.5, presetType: "ENERGY", yf: "BZ=F", sq: null, bn: null, kr: null },
-  { sym: "NATGAS", name: "NATURAL GAS (NATGAS)", desc: "Natural Gas Henry Hub vs USD", cat: "ENERGY", icon: "GAS", digits: 3, pipSize: 0.001, spread: 3.0, presetType: "ENERGY", yf: "NG=F", sq: null, bn: null, kr: null },
+  { sym: "USOIL",  name: "WTI CRUDE (USOIL)", desc: "Crude Oil WTI vs US Dollar", cat: "ENERGY", icon: "OIL", digits: 2, pipValuePerLot: 10, pipSize: 0.01, spread: 3.0, presetType: "ENERGY", yf: "CL=F", sq: null, bn: null, kr: null },
+  { sym: "UKOIL",  name: "BRENT CRUDE (UKOIL)", desc: "Brent Crude Oil vs US Dollar", cat: "ENERGY", icon: "BRT", digits: 2, pipValuePerLot: 10, pipSize: 0.01, spread: 3.5, presetType: "ENERGY", yf: "BZ=F", sq: null, bn: null, kr: null },
+  { sym: "NATGAS", name: "NATURAL GAS (NATGAS)", desc: "Natural Gas Henry Hub vs USD", cat: "ENERGY", icon: "GAS", digits: 3, pipValuePerLot: 100, pipSize: 0.001, spread: 3.0, presetType: "ENERGY", yf: "NG=F", sq: null, bn: null, kr: null },
   { sym: "GASOLINE", name: "GASOLINE (RBOB)", desc: "RBOB Gasoline Futures vs USD", cat: "ENERGY", icon: "RBO", digits: 4, pipSize: 0.0001, spread: 2.5, presetType: "ENERGY", yf: "RB=F", sq: null, bn: null, kr: null }
 ];
 
@@ -1499,6 +1499,8 @@ function buildAutoInputsForPair(p) {
     minSignalPercent: 65,
     riskPercent: 0.0,
     fixedLots: 0.05,
+    minLot: 0.01,          // v5.3: "signal lot" — always the broker minimum
+    minLotEnabled: true,
     stopLossPips: 25.0,
     takeProfitPips: 40.0,
     useATRStop: true,
@@ -2724,6 +2726,19 @@ function pipPL(dir, entry, exit, pip) {
   return dir > 0 ? (exit - entry) / pip : (entry - exit) / pip;
 }
 
+// money value of 1 pip for this symbol, for 1.00 lot
+// (gold/silver/oil/index: price move x contract size; forex: $10 per pip per lot)
+function pipValuePerLot(st) {
+  const m = st.meta || {};
+  if (Number(m.pipValuePerLot) > 0) return Number(m.pipValuePerLot);
+  return 10;
+}
+
+// $ value of a price distance for a given lot size
+function moneyFor(st, pips, lots) {
+  return Math.abs(Number(pips) || 0) * pipValuePerLot(st) * (Number(lots) || 0);
+}
+
 function lotSizeFor(st) {
   const inp = st.inputs, b = ensureBot(st), a = st.analysis;
   const slPips = Math.max(1, Number(a.slPips) || 20);
@@ -2770,12 +2785,21 @@ function openPosition(st, dir) {
   const sl = dir > 0 ? entry - slPips * pip : entry + slPips * pip;
   const tp = dir > 0 ? entry + tpPips * pip : entry - tpPips * pip;
 
+  const tpUsd = moneyFor(st, tpPips, lots);
+  const slUsd = moneyFor(st, slPips, lots);
+
   b.position = {
-    dir, entry, sl, tp, lots, slPips, tpPips, pip,
+    dir, entry, sl, tp, lots, slPips, tpPips, pip, tpUsd, slUsd,
     openedAt: Date.now(), peak: entry, beMoved: false, grade: a.grade, quality: a.quality,
     sym: st.meta.sym
   };
-  b.log.unshift({ t: Date.now(), txt: `${dir > 0 ? "BUY" : "SELL"} ${lots} @ ${entry.toFixed(st.meta.digits)} · TP ${tp.toFixed(st.meta.digits)} · SL ${sl.toFixed(st.meta.digits)} (${tpPips}p/${slPips}p) · গ্রেড ${a.grade}` });
+  b.log.unshift({ t: Date.now(), txt: `${dir > 0 ? "BUY" : "SELL"} ${lots} @ ${entry.toFixed(st.meta.digits)} · TP ${tp.toFixed(st.meta.digits)} +$${tpUsd.toFixed(2)} · SL ${sl.toFixed(st.meta.digits)} -$${slUsd.toFixed(2)} (${tpPips}p/${slPips}p) · গ্রেড ${a.grade}` });
+  // v5.3: a parallel "signal trade" at the broker minimum lot, for reference only
+  if (b.minLotEnabled !== false) {
+    const mlot = Math.max(0.01, Number(b.minLot) || 0.01);
+    b.signal = { dir, lots: mlot, tpUsd: moneyFor(st, tpPips, mlot), slUsd: moneyFor(st, slPips, mlot),
+                 tpPips, slPips, tp, sl, entry, at: Date.now(), grade: a.grade };
+  }
   if (typeof showToast === "function") showToast(`${st.meta.sym}: ${dir > 0 ? "BUY" : "SELL"} ওপেন — ${lots} লট · গ্রেড ${a.grade}`);
   return b.position;
 }
@@ -2786,7 +2810,7 @@ function closePosition(st, price, reason) {
   const pip = pos.pip;
   const exitPrice = Number(price);
   const pips = pipPL(pos.dir, pos.entry, exitPrice, pip);
-  const pl = pips * pos.lots * 10;                    // $10 / pip / lot
+  const pl = pips * pos.lots * pipValuePerLot(st);    // per-symbol pip money
   const trade = {
     sym: st.meta.sym, dir: pos.dir, entry: pos.entry, exit: exitPrice,
     lots: pos.lots, pips: Math.round(pips * 10) / 10, pl: Math.round(pl * 100) / 100,
@@ -2896,7 +2920,7 @@ function botPanelHTML(st) {
   let posHTML = "";
   if (pos) {
     const pips = pipPL(pos.dir, pos.entry, bid, pip);
-    const pl = pips * pos.lots * 10;
+    const pl = pips * pos.lots * pipValuePerLot(st);
     const col = pl >= 0 ? "#34d399" : "#fb7185";
     posHTML = `
       <div style="background:${pos.dir > 0 ? '#052e26' : '#2a0c14'};border:1px solid ${pos.dir > 0 ? '#10b981' : '#fb7185'};border-radius:9px;padding:8px 10px;margin-top:6px;">
@@ -2909,10 +2933,41 @@ function botPanelHTML(st) {
         <div style="font-size:11.5px;font-weight:800;color:${col};margin-top:3px">
           ভাসমান: ${pips >= 0 ? "+" : ""}${pips.toFixed(1)}p (${pl >= 0 ? "+" : ""}${pl.toFixed(2)}$)
         </div>
+        <div style="font-size:10px;color:#94a3b8;margin-top:2px;font-family:monospace">
+          TP +$${Number(pos.tpUsd || moneyFor(st, pos.tpPips, pos.lots)).toFixed(2)} · SL -$${Number(pos.slUsd || moneyFor(st, pos.slPips, pos.lots)).toFixed(2)} · ${pos.lots} লটে
+        </div>
       </div>`;
   } else {
     posHTML = `<div style="font-size:11px;color:#94a3b8;margin-top:6px;">পজিশন নেই — ${b.running ? "সিগন্যালের অপেক্ষায়" : "বট বন্ধ"}</div>`;
   }
+
+  // ---- v5.3 SIGNAL LOT box: what the current signal is worth at the
+  //      broker minimum lot (0.01 by default), TP and SL in real money.
+  const sigLots = Math.max(0.01, Number(b.minLot) || 0.01);
+  const sigOn   = (b.minLotEnabled !== false);
+  const liveSig = b.signal;
+  const curTP   = (liveSig && liveSig.tpUsd) ? liveSig.tpUsd : moneyFor(st, a.tpPips, sigLots);
+  const curSL   = (liveSig && liveSig.slUsd) ? liveSig.slUsd : moneyFor(st, a.slPips, sigLots);
+  const sigDir  = (liveSig ? liveSig.dir : a.domDir);
+  const sigHTML = !sigOn ? "" : `
+    <div style="margin-top:7px;padding:8px 10px;border-radius:9px;background:#0b1220;border:1px dashed #334155;">
+      <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:900;color:#93c5fd;">
+        <span>⚡ সিগন্যাল লট ${sigLots.toFixed(2)} (সর্বনিম্ন)</span>
+        <span style="color:${sigDir > 0 ? '#6ee7b7' : '#fda4af'}">${sigDir > 0 ? "▲ BUY" : "▼ SELL"} · গ্রেড ${(liveSig && liveSig.grade) || a.grade}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+        <div style="background:#052e26;border-radius:7px;padding:5px 7px;">
+          <div style="font-size:9px;color:#6ee7b7;">TP লাভ (${sigLots.toFixed(2)} লটে)</div>
+          <div style="font-size:13px;font-weight:900;color:#34d399;">+$${curTP.toFixed(2)}</div>
+          <div style="font-size:9px;color:#94a3b8;">${a.tpPips}p · ${Number(a.tpPrice||0).toFixed(digits)}</div>
+        </div>
+        <div style="background:#2a0c14;border-radius:7px;padding:5px 7px;">
+          <div style="font-size:9px;color:#fda4af;">SL লস (${sigLots.toFixed(2)} লটে)</div>
+          <div style="font-size:13px;font-weight:900;color:#fb7185;">-$${curSL.toFixed(2)}</div>
+          <div style="font-size:9px;color:#94a3b8;">${a.slPips}p · ${Number(a.slPrice||0).toFixed(digits)}</div>
+        </div>
+      </div>
+    </div>`;
 
   const last5 = s.lastFive.slice().reverse().map(t => `
     <div style="display:grid;grid-template-columns:auto 1fr auto;gap:6px;font-size:10px;padding:2px 0;border-bottom:1px solid #172033;">
@@ -2940,6 +2995,7 @@ function botPanelHTML(st) {
         <span>স্ট্রিক: <b style="color:${s.streak >= 0 ? '#34d399' : '#fb7185'}">${s.streak > 0 ? "+" : ""}${s.streak}</b></span>
       </div>
       ${posHTML}
+      ${sigHTML}
       ${b.halted ? `<div style="margin-top:6px;font-size:10.5px;color:#fca5a5;background:#2a0c14;border:1px solid #7f1d1d;border-radius:8px;padding:6px 8px;">⛔ ${b.halted}</div>` : ``}
       ${last5 ? `<div style="margin-top:7px;"><div style="font-size:9.5px;color:#64748b;font-weight:800;margin-bottom:3px;">সাম্প্রতিক ট্রেড</div>${last5}</div>` : ``}
     </div>`;
@@ -3097,6 +3153,10 @@ function renderDetailSheet() {
     <div class="st-line" style="background:#064e3b;color:#a7f3d0;font-weight:700;">
       TP $${Number(a.tpPrice||0).toFixed(p.digits)} (${a.tpPips}p) | SL $${Number(a.slPrice||0).toFixed(p.digits)} (${a.slPips}p) · 1:1.6 RR
     </div>
+    <div class="st-line" style="background:#0b1220;color:#a7f3d0;font-weight:700;">
+      ⚡ ${Math.max(0.01, Number(ensureBot(st).minLot)||0.01).toFixed(2)} লটে — TP +$${moneyFor(st, a.tpPips, Math.max(0.01, Number(ensureBot(st).minLot)||0.01)).toFixed(2)} | SL -$${moneyFor(st, a.slPips, Math.max(0.01, Number(ensureBot(st).minLot)||0.01)).toFixed(2)}
+    </div>
+
 
   `;
 
@@ -3150,6 +3210,8 @@ function renderInputsTab(st, p, inp) {
     { grp: "=== ৩. ১:১.৬ লাভজনক SL/TP (TP সবসময় SL-এর ১.৬ গুণ বড়!) ===" },
     { id: 14, key: "riskPercent", title: "14. RiskPercent (0=Fixed)", type: "num", step: "0.1", val: inp.riskPercent,
       desc: "কাজ: ব্যালেন্সের ঝুঁকি % | ০ দিলে নিচের FixedLots অনুযায়ী ট্রেড হবে" },
+    { id: 15.1, key: "minLot", title: "15b. MinLot (সিগন্যাল লট)", type: "num", step: "0.01", val: (st.bot && st.bot.minLot) || 0.01,
+      desc: "কাজ: সিগন্যাল লট — সবসময় ব্রোকারের সর্বনিম্ন লট | এই লটে TP ও SL কত ডলার হবে তা প্যানেলে দেখাবে" },
     { id: 15, key: "fixedLots", title: "15. FixedLots (Volume)", type: "num", step: "0.01", val: inp.fixedLots,
       desc: "কাজ: ফিক্সড লট সাইজ (যেমন 0.05 বা 0.10) | বাড়ালে লাভ ও ঝুঁকি দুটোই বাড়বে" },
     { id: 16, key: "stopLossPips", title: "16. StopLossPips (1.0x SL)", type: "num", step: "1", val: inp.stopLossPips, flash: true,
@@ -3377,6 +3439,15 @@ function updateNumericInput(key, rawVal) {
   if (st.botRunning) return;
   const num = parseFloat(rawVal);
   if (isNaN(num)) return;
+  if (key === "minLot") {                       // v5.3: signal-lot size lives on the bot
+    const bot = ensureBot(st);
+    bot.minLot = Math.max(0.01, Math.round(num * 100) / 100);
+    bot.minLotEnabled = true;
+    saveBotStore();
+    renderDetailSheet();
+    showToast(`সিগন্যাল লট = ${bot.minLot.toFixed(2)} (সর্বনিম্ন)`);
+    return;
+  }
   st.inputs[key] = num;
   st.isAuto = false;
   recalcPairAI(selectedSym);
@@ -3705,6 +3776,9 @@ async function refreshAllLiveMarket(manualClick = false) {
           <div class="st-line" style="background:#064e3b;color:#a7f3d0;font-weight:700;">
             TP $${Number(a.tpPrice||0).toFixed(p.digits)} (${a.tpPips}p) | SL $${Number(a.slPrice||0).toFixed(p.digits)} (${a.slPips}p) · 1:1.6 RR
           </div>
+          <div class="st-line" style="background:#0b1220;color:#a7f3d0;font-weight:700;">
+            ⚡ ${Math.max(0.01, Number(ensureBot(st).minLot)||0.01).toFixed(2)} লটে — TP +$${moneyFor(st, a.tpPips, Math.max(0.01, Number(ensureBot(st).minLot)||0.01)).toFixed(2)} | SL -$${moneyFor(st, a.slPips, Math.max(0.01, Number(ensureBot(st).minLot)||0.01)).toFixed(2)}
+          </div>
         `;
       }
     }
@@ -3854,7 +3928,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <div class="install-bar" id="installBar">
-  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.2.0.apk"
+  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.3.0.apk"
      onclick="return downloadApk(this, event)">
     <span class="apk-ico">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#34d399" stroke-width="2"
@@ -3875,7 +3949,7 @@ if ("serviceWorker" in navigator) {
 <script>
 // ---- Android APK download (bottom bar) ----
 const APK_PATH = "/app/brightsignal.apk";
-const APK_NAME = "BrightSignal-v5.2.0.apk";
+const APK_NAME = "BrightSignal-v5.3.0.apk";
 
 function apkStatus(msg, color) {
   const el = document.getElementById("apkStatus");
