@@ -315,6 +315,29 @@
     vertical-align: middle;
   }
 
+  .bot-stat {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 7px;
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .bot-stat span {
+    font-size: 8.5px;
+    color: #64748b;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+
+  .bot-stat b {
+    font-size: 12px;
+    color: #e2e8f0;
+    font-weight: 800;
+  }
+
   .fx-line {
     display: grid;
     grid-template-columns: 1fr auto auto;
@@ -2160,6 +2183,7 @@ function recalcPairAI(sym) {
     factors: F,
     session: sessName,
     sessionMult: sessMult,
+    barKey: String(Math.floor(Date.now() / 900) * 900),
     bbPos: Math.round(bbPos * 100) / 100,
     stochK: Math.round(stochK),
     volRatio: Math.round(volRatio * 100) / 100,
@@ -2174,6 +2198,9 @@ function recalcPairAI(sym) {
   };
 
   if (st.liveAsk) st.analysis.ask = Number(st.liveAsk);
+
+  // ---- drive the trading bot (paper engine on live prices) ----
+  try { if (typeof botTick === "function") botTick(sym); } catch (e) { console.warn("botTick", e); }
 
   // Keep the live market price header of the open pair page in sync on every tick
   if (typeof selectedSym !== "undefined" && selectedSym === sym) {
@@ -2435,7 +2462,7 @@ function renderPairList() {
             <div style="min-width:0;">
               <div class="sym-name">
                 <span>${p.name}</span>
-                ${st.botRunning ? `<span class="bot-on-tag">[ON] RUNNING</span>` : ``}
+                ${st.botRunning ? `<span class="bot-on-tag">[ON] ${(() => { try { const bb = ensureBot(st); const ss = botStats(bb); const fl = bb.position ? pipPL(bb.position.dir, bb.position.entry, st.analysis.price, bb.position.pip) * bb.position.lots * 10 : 0; const tot = ss.totalPL + fl; return (tot >= 0 ? "+" : "") + tot.toFixed(0) + "$"; } catch (e) { return "RUNNING"; } })()}</span>` : ``}
                 <span class="${rankCls} rank-inline">${rankTxt}</span>
               </div>
               <div class="sym-desc">${p.desc} • ${st.isAuto ? 'Auto Input' : 'Custom Input'}</div>
@@ -2587,13 +2614,358 @@ function switchSheetTab(tab) {
   renderDetailSheet();
 }
 
+
+// ============================================================================
+//  BOT ENGINE v1 — real position management (paper trading on live prices)
+//  • risk-based lot sizing      • SL/TP from the signal engine (1:1.6)
+//  • 55% profit lock (BE)       • trailing stop   • signal-reversal exit
+//  • daily loss limit + cooldown after a loss     • full trade log + stats
+// ============================================================================
+const BOT_DEFAULTS = {
+  equity: 10000,          // virtual account (USD)
+  cooldownBars: 2,        // bars to wait after a losing trade
+  minGradeForEntry: 72,   // A-level confluence only
+  reversalExitGrade: 70,  // exit early if the opposite signal becomes this strong
+};
+
+function loadBotStore() {
+  try {
+    const raw = localStorage.getItem("bs_bot_store_v1");
+    if (!raw) return {};
+    return JSON.parse(raw) || {};
+  } catch (e) { return {}; }
+}
+
+function saveBotStore() {
+  try {
+    const out = {};
+    for (const sym in pairState) {
+      const b = pairState[sym].bot;
+      if (!b) continue;
+      out[sym] = { equity: b.equity, day: b.day, dayPL: b.dayPL, history: b.history.slice(-200) };
+    }
+    localStorage.setItem("bs_bot_store_v1", JSON.stringify(out));
+  } catch (e) {}
+}
+
+function ensureBot(st) {
+  if (st.bot) return st.bot;
+  const store = loadBotStore()[st.meta.sym] || {};
+  const today = new Date().toISOString().slice(0, 10);
+  st.bot = {
+    running: false,
+    position: null,
+    history: Array.isArray(store.history) ? store.history : [],
+    equity: Number(store.equity) || BOT_DEFAULTS.equity,
+    startEquity: Number(store.equity) || BOT_DEFAULTS.equity,
+    day: store.day || today,
+    dayPL: store.day === today ? Number(store.dayPL) || 0 : 0,
+    cooldownBar: 0,
+    lastBarKey: "",
+    halted: "",
+    log: []
+  };
+  return st.bot;
+}
+
+function botStats(b) {
+  const h = b.history || [];
+  const wins = h.filter(t => t.pl > 0);
+  const losses = h.filter(t => t.pl <= 0);
+  const totalPL = h.reduce((s, t) => s + t.pl, 0);
+  const totalPips = h.reduce((s, t) => s + t.pips, 0);
+  const best = h.length ? Math.max(...h.map(t => t.pl)) : 0;
+  const worst = h.length ? Math.min(...h.map(t => t.pl)) : 0;
+  const lastFive = h.slice(-5);
+  const streak = (() => {
+    let s = 0;
+    for (let i = h.length - 1; i >= 0; i--) {
+      const win = h[i].pl > 0;
+      if (i === h.length - 1) s = win ? 1 : -1;
+      else if ((win && s > 0)) s++;
+      else if ((!win && s < 0)) s--;
+      else break;
+    }
+    return s;
+  })();
+  return {
+    trades: h.length,
+    wins: wins.length,
+    losses: losses.length,
+    winRate: h.length ? Math.round((wins.length / h.length) * 100) : 0,
+    totalPL: Math.round(totalPL * 100) / 100,
+    totalPips: Math.round(totalPips * 10) / 10,
+    best: Math.round(best * 100) / 100,
+    worst: Math.round(worst * 100) / 100,
+    streak,
+    lastFive
+  };
+}
+
+// price helpers -------------------------------------------------------------
+function botPrices(st) {
+  const p = st.meta, a = st.analysis;
+  const pip = p.pipSize || 0.0001;
+  const spreadPips = Number(a.spreadPips || p.spread || 0);
+  const bid = Number(a.price);
+  const ask = a.ask !== undefined && a.ask !== null ? Number(a.ask) : bid + spreadPips * pip;
+  return { bid, ask, pip, spreadPips };
+}
+
+function pipPL(dir, entry, exit, pip) {
+  return dir > 0 ? (exit - entry) / pip : (entry - exit) / pip;
+}
+
+function lotSizeFor(st) {
+  const inp = st.inputs, b = ensureBot(st), a = st.analysis;
+  const slPips = Math.max(1, Number(a.slPips) || 20);
+  const riskPct = Number(inp.riskPercent) || 0;
+  if (riskPct > 0) {
+    const riskUsd = (b.equity * riskPct) / 100;
+    const lots = riskUsd / (slPips * 10);            // $10 per pip per lot (standard)
+    return Math.max(0.01, Math.round(lots * 100) / 100);
+  }
+  return Math.max(0.01, Number(inp.fixedLots) || 0.01);
+}
+
+function botCanTrade(st, nowBarKey) {
+  const b = ensureBot(st), inp = st.inputs, a = st.analysis;
+  if (!b.running) return { ok: false, why: "বট বন্ধ" };
+  if (!a || a.marketClosed) return { ok: false, why: "মার্কেট বন্ধ" };
+  if (b.halted) return { ok: false, why: b.halted };
+  if (b.position) return { ok: false, why: "পজিশন খোলা আছে" };
+  if (b.cooldownBar > 0) return { ok: false, why: `কুলডাউন (${b.cooldownBar} বার)` };
+
+  const { spreadPips } = botPrices(st);
+  const maxSpread = Number(inp.maxSpreadPips) || 0;
+  if (maxSpread > 0 && spreadPips > maxSpread) return { ok: false, why: `স্প্রেড বেশি (${spreadPips}p > ${maxSpread}p)` };
+
+  if (inp.useTimeFilter) {
+    const h = new Date().getUTCHours();
+    const s = Number(inp.startHour), e = Number(inp.endHour);
+    const inWindow = s <= e ? (h >= s && h < e) : (h >= s || h < e);
+    if (!inWindow) return { ok: false, why: `সময়ের বাইরে (${s}-${e} UTC)` };
+  }
+  if (inp.tradeOnNewBarOnly && nowBarKey && nowBarKey === b.lastBarKey) return { ok: false, why: "নতুন ক্যান্ডেলের অপেক্ষা" };
+
+  return { ok: true };
+}
+
+function openPosition(st, dir) {
+  const b = ensureBot(st);
+  const { bid, ask, pip } = botPrices(st);
+  const a = st.analysis;
+  const entry = dir > 0 ? ask : bid;
+  const lots = lotSizeFor(st);
+  const slPips = Math.max(1, Number(a.slPips) || 20);
+  const tpPips = Math.max(1, Number(a.tpPips) || Math.round(slPips * 1.6));
+  const sl = dir > 0 ? entry - slPips * pip : entry + slPips * pip;
+  const tp = dir > 0 ? entry + tpPips * pip : entry - tpPips * pip;
+
+  b.position = {
+    dir, entry, sl, tp, lots, slPips, tpPips, pip,
+    openedAt: Date.now(), peak: entry, beMoved: false, grade: a.grade, quality: a.quality,
+    sym: st.meta.sym
+  };
+  b.log.unshift({ t: Date.now(), txt: `${dir > 0 ? "BUY" : "SELL"} ${lots} @ ${entry.toFixed(st.meta.digits)} · SL ${slPips}p · TP ${tpPips}p · গ্রেড ${a.grade}` });
+  if (typeof showToast === "function") showToast(`${st.meta.sym}: ${dir > 0 ? "BUY" : "SELL"} ওপেন — ${lots} লট · গ্রেড ${a.grade}`);
+  return b.position;
+}
+
+function closePosition(st, price, reason) {
+  const b = ensureBot(st), pos = b.position;
+  if (!pos) return null;
+  const pip = pos.pip;
+  const exitPrice = Number(price);
+  const pips = pipPL(pos.dir, pos.entry, exitPrice, pip);
+  const pl = pips * pos.lots * 10;                    // $10 / pip / lot
+  const trade = {
+    sym: st.meta.sym, dir: pos.dir, entry: pos.entry, exit: exitPrice,
+    lots: pos.lots, pips: Math.round(pips * 10) / 10, pl: Math.round(pl * 100) / 100,
+    reason, grade: pos.grade, openedAt: pos.openedAt, closedAt: Date.now()
+  };
+  b.history.push(trade);
+  b.equity = Math.round((b.equity + pl) * 100) / 100;
+  b.dayPL = Math.round((b.dayPL + pl) * 100) / 100;
+  b.position = null;
+  b.lastBarKey = st.analysis && st.analysis.barKey ? st.analysis.barKey : b.lastBarKey;
+
+  if (pl < 0) b.cooldownBar = BOT_DEFAULTS.cooldownBars; else b.cooldownBar = 0;
+
+  // daily loss limit
+  const maxDaily = Number(st.inputs.maxDailyLossPercent) || 0;
+  if (maxDaily > 0 && b.dayPL <= -(b.startEquity * maxDaily) / 100) {
+    b.halted = `দৈনিক লস সীমা হিট (${b.dayPL.toFixed(2)}$) — আজ আর ট্রেড নয়`;
+    b.running = false;
+  }
+  b.log.unshift({ t: Date.now(), txt: `${reason}: ${trade.dir > 0 ? "BUY" : "SELL"} ক্লোজ @ ${exitPrice.toFixed(st.meta.digits)} → ${trade.pips}p / ${trade.pl >= 0 ? "+" : ""}${trade.pl}$` });
+  if (typeof showToast === "function") {
+    showToast(`${st.meta.sym} ${reason} · ${trade.pips >= 0 ? "+" : ""}${trade.pips}p (${trade.pl >= 0 ? "+" : ""}${trade.pl}$)`);
+  }
+  saveBotStore();
+  return trade;
+}
+
+function ensureDay(b) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (b.day !== today) { b.day = today; b.dayPL = 0; b.halted = ""; }
+}
+
+function botTick(sym) {
+  const st = pairState[sym];
+  if (!st || !st.analysis) return;
+  const b = ensureBot(st);
+  ensureDay(b);
+  if (!b.running) return;
+
+  const a = st.analysis;
+  const { bid, ask, pip } = botPrices(st);
+  const barKey = a.barKey || String(Math.floor(Date.now() / 900000));
+
+  // ---------- 1. manage an open position ----------
+  if (b.position) {
+    const pos = b.position;
+    const inp = st.inputs;
+
+    // peak favourable price (for trailing)
+    if (pos.dir > 0) pos.peak = Math.max(pos.peak, bid); else pos.peak = Math.min(pos.peak, bid);
+
+    // 55% profit lock -> SL to break-even
+    if (inp.useTrailingStop && !pos.beMoved) {
+      const travelled = pipPL(pos.dir, pos.entry, bid, pip);
+      if (travelled >= pos.tpPips * 0.55) {
+        pos.sl = pos.entry;
+        pos.beMoved = true;
+        b.log.unshift({ t: Date.now(), txt: `৫৫% লাভে Zero-Loss শিল্ড: SL → এন্ট্রি (${pos.entry.toFixed(st.meta.digits)})` });
+      }
+    }
+
+    // trailing stop after the configured start distance
+    if (inp.useTrailingStop && pos.beMoved) {
+      const trailStart = Number(inp.trailingStartPips) || 0;
+      const trailStep = Number(inp.trailingStepPips) || 0;
+      const travelled = pipPL(pos.dir, pos.entry, bid, pip);
+      if (trailStep > 0 && travelled >= Math.max(trailStart, pos.tpPips * 0.55)) {
+        const newSL = pos.dir > 0 ? bid - trailStep * pip : bid + trailStep * pip;
+        const better = pos.dir > 0 ? newSL > pos.sl : newSL < pos.sl;
+        if (better) { pos.sl = newSL; }
+      }
+    }
+
+    // ---------- exits ----------
+    const hitSL = pos.dir > 0 ? bid <= pos.sl : bid >= pos.sl;
+    const hitTP = pos.dir > 0 ? bid >= pos.tp : bid <= pos.tp;
+    if (hitTP) return closePosition(st, pos.tp, "TP হিট ✅");
+    if (hitSL) return closePosition(st, pos.sl, pos.beMoved ? "ট্রেইলিং/শিল্ডে ক্লোজ" : "SL হিট ❌");
+
+    // signal reversal exit — the opposite side became strong
+    const oppositeStrong = pos.dir > 0 ? (a.domDir < 0 && a.quality >= BOT_DEFAULTS.reversalExitGrade)
+                                       : (a.domDir > 0 && a.quality >= BOT_DEFAULTS.reversalExitGrade);
+    if (oppositeStrong) return closePosition(st, bid, "সিগন্যাল রিভার্সাল");
+    return;
+  }
+
+  // ---------- 2. look for an entry ----------
+  if (b.cooldownBar > 0) { b.cooldownBar--; return; }
+  const gate = botCanTrade(st, barKey);
+  if (!gate.ok) return;
+
+  if (a.canEnter && a.quality >= Math.max(BOT_DEFAULTS.minGradeForEntry, 60)) {
+    openPosition(st, a.domDir);
+    b.lastBarKey = barKey;
+    saveBotStore();
+  }
+}
+
+function botPanelHTML(st) {
+  const b = ensureBot(st);
+  const a = st.analysis;
+  const s = botStats(b);
+  const pos = b.position;
+  const { bid, pip } = botPrices(st);
+  const digits = st.meta.digits;
+
+  let posHTML = "";
+  if (pos) {
+    const pips = pipPL(pos.dir, pos.entry, bid, pip);
+    const pl = pips * pos.lots * 10;
+    const col = pl >= 0 ? "#34d399" : "#fb7185";
+    posHTML = `
+      <div style="background:${pos.dir > 0 ? '#052e26' : '#2a0c14'};border:1px solid ${pos.dir > 0 ? '#10b981' : '#fb7185'};border-radius:9px;padding:8px 10px;margin-top:6px;">
+        <div style="font-size:11px;font-weight:900;color:${pos.dir > 0 ? '#6ee7b7' : '#fda4af'}">
+          ${pos.dir > 0 ? "▲ BUY" : "▼ SELL"} ${pos.lots} লট খোলা · গ্রেড ${pos.grade}
+        </div>
+        <div style="font-size:10.5px;color:#cbd5e1;margin-top:3px;font-family:monospace">
+          এন্ট্রি ${pos.entry.toFixed(digits)} · SL ${pos.sl.toFixed(digits)}${pos.beMoved ? " (BE)" : ""} · TP ${pos.tp.toFixed(digits)}
+        </div>
+        <div style="font-size:11.5px;font-weight:800;color:${col};margin-top:3px">
+          ভাসমান: ${pips >= 0 ? "+" : ""}${pips.toFixed(1)}p (${pl >= 0 ? "+" : ""}${pl.toFixed(2)}$)
+        </div>
+      </div>`;
+  } else {
+    posHTML = `<div style="font-size:11px;color:#94a3b8;margin-top:6px;">পজিশন নেই — ${b.running ? "সিগন্যালের অপেক্ষায়" : "বট বন্ধ"}</div>`;
+  }
+
+  const last5 = s.lastFive.slice().reverse().map(t => `
+    <div style="display:grid;grid-template-columns:auto 1fr auto;gap:6px;font-size:10px;padding:2px 0;border-bottom:1px solid #172033;">
+      <span style="color:${t.dir > 0 ? '#6ee7b7' : '#fda4af'};font-weight:800">${t.dir > 0 ? "BUY" : "SELL"}</span>
+      <span style="color:#94a3b8">${t.reason}</span>
+      <span style="color:${t.pl >= 0 ? '#34d399' : '#fb7185'};font-weight:800">${t.pips >= 0 ? "+" : ""}${t.pips}p</span>
+    </div>`).join("");
+
+  return `
+    <div style="background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:9px 10px;margin-top:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11px;font-weight:900;color:#e2e8f0;letter-spacing:0.4px;">BOT ENGINE</span>
+        <span style="font-size:10px;font-weight:800;color:${b.running ? '#34d399' : '#94a3b8'}">${b.running ? "● LIVE" : "○ STOPPED"}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:7px;">
+        <div class="bot-stat"><span>ট্রেড</span><b>${s.trades}</b></div>
+        <div class="bot-stat"><span>উইন রেট</span><b style="color:${s.winRate >= 50 ? '#34d399' : '#fbbf24'}">${s.winRate}%</b></div>
+        <div class="bot-stat"><span>মোট P&L</span><b style="color:${s.totalPL >= 0 ? '#34d399' : '#fb7185'}">${s.totalPL >= 0 ? "+" : ""}${s.totalPL}$</b></div>
+        <div class="bot-stat"><span>ইকুইটি</span><b>${b.equity.toFixed(0)}$</b></div>
+      </div>
+      <div style="display:flex;gap:8px;font-size:9.5px;color:#64748b;margin-top:5px;">
+        <span>আজ: <b style="color:${b.dayPL >= 0 ? '#34d399' : '#fb7185'}">${b.dayPL >= 0 ? "+" : ""}${b.dayPL.toFixed(2)}$</b></span>
+        <span>সেরা: <b style="color:#34d399">+${s.best}$</b></span>
+        <span>খারাপ: <b style="color:#fb7185">${s.worst}$</b></span>
+        <span>স্ট্রিক: <b style="color:${s.streak >= 0 ? '#34d399' : '#fb7185'}">${s.streak > 0 ? "+" : ""}${s.streak}</b></span>
+      </div>
+      ${posHTML}
+      ${b.halted ? `<div style="margin-top:6px;font-size:10.5px;color:#fca5a5;background:#2a0c14;border:1px solid #7f1d1d;border-radius:8px;padding:6px 8px;">⛔ ${b.halted}</div>` : ``}
+      ${last5 ? `<div style="margin-top:7px;"><div style="font-size:9.5px;color:#64748b;font-weight:800;margin-bottom:3px;">সাম্প্রতিক ট্রেড</div>${last5}</div>` : ``}
+    </div>`;
+}
+
 function setPairPower(turnOn) {
   if (!selectedSym) return;
-  pairState[selectedSym].botRunning = turnOn;
-  showToast(turnOn
-    ? `${selectedSym}: বট [ON] চালু হয়েছে — ইনপুট লক করা হয়েছে!`
-    : `${selectedSym}: বট [OFF] বন্ধ করা হয়েছে — এখন ইনপুট পরিবর্তন করতে পারবেন!`);
+  const st = pairState[selectedSym];
+  const b = ensureBot(st);
+  st.botRunning = turnOn;
+  b.running = turnOn;
+  if (turnOn) {
+    b.halted = "";
+    ensureDay(b);
+    b.log.unshift({ t: Date.now(), txt: "বট চালু — সিগন্যাল ও রিস্ক গার্ড সক্রিয়" });
+    showToast(`${selectedSym}: বট [ON] — এখন শর্ত পূরণ হলেই ট্রেড নেবে`);
+  } else {
+    if (b.position) closePosition(st, botPrices(st).bid, "ম্যানুয়াল স্টপ");
+    showToast(`${selectedSym}: বট [OFF] — নতুন ট্রেড নেবে না`);
+  }
+  saveBotStore();
   renderDetailSheet();
+  renderPairList();
+}
+
+function resetBotStats() {
+  if (!selectedSym) return;
+  const st = pairState[selectedSym];
+  const b = ensureBot(st);
+  b.history = []; b.equity = BOT_DEFAULTS.equity; b.startEquity = BOT_DEFAULTS.equity;
+  b.dayPL = 0; b.halted = ""; b.log = [];
+  saveBotStore();
+  renderDetailSheet();
+  showToast("বটের হিস্ট্রি রিসেট হয়েছে");
 }
 
 function resetPairToAuto() {
@@ -2610,12 +2982,35 @@ function resetPairToAuto() {
   showToast(`${st.meta.name}-এর অটো ইনপুট পুনরায় সেট করা হয়েছে!`);
 }
 
+function syncBotPanel() {
+  const el = document.getElementById("botPanelSlot") || document.getElementById("botPanelMain");
+  if (!el) return;
+  const st = pairState[selectedSym || ""];
+  if (!st) { el.innerHTML = ""; return; }
+  try { el.innerHTML = botPanelHTML(st); } catch (e) { el.innerHTML = ""; }
+}
+
 function renderDetailSheet() {
   if (!selectedSym) return;
   const st = pairState[selectedSym];
   const p = st.meta;
   const inp = st.inputs;
   const a = st.analysis;
+
+  // No analysis yet (feed warming up / market closed with no history): never render a blank page
+  if (!a) {
+    const box0 = document.getElementById("detailStatusBox");
+    if (box0) {
+      box0.innerHTML = `<div class="st-line" style="color:#fbbf24;font-weight:700;">
+        ⏳ ${p.sym}: ডেটা লোড হচ্ছে… কয়েক সেকেন্ড পর আবার দেখুন
+      </div>`;
+    }
+    const body0 = document.getElementById("sheetBodyContent");
+    if (body0) body0.innerHTML = `<div style="padding:22px 14px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.8;">
+      এই পেয়ারের ক্যান্ডেল ডেটা এখনো আসেনি।<br>ইন্টারনেট কানেকশন থাকলে ৫–১০ সেকেন্ডেই চলে আসবে।
+    </div>`;
+    return;
+  }
 
   renderMarketPriceStrip(st);
 
@@ -2658,6 +3053,11 @@ function renderDetailSheet() {
       === BOT POWER: ${st.botRunning ? 'ON (TRADING ACTIVE - INPUTS LOCKED)' : 'OFF (CLICK START [ON] TO TRADE!)'} ===
     </div>
     <div class="st-line" style="color:#34d399;">Status: ${statusMsg}</div>
+    <div id="botPanelMain">${(() => { try { return botPanelHTML(st); } catch (e) { return ""; } })()}</div>
+    <div style="display:flex;gap:6px;margin:6px 0;">
+      <button onclick="resetBotStats()" style="flex:1;background:#0f172a;border:1px solid #334155;color:#94a3b8;font-size:10px;font-weight:800;padding:6px;border-radius:8px;cursor:pointer;">↺ হিস্ট্রি রিসেট</button>
+      <button onclick="renderDetailSheet()" style="flex:1;background:#0f172a;border:1px solid #334155;color:#94a3b8;font-size:10px;font-weight:800;padding:6px;border-radius:8px;cursor:pointer;">↻ রিফ্রেশ</button>
+    </div>
     <div class="st-line" style="background:${r3Bg};color:#fff;font-weight:700;">
       Signal: ${a.domPct}% ${sigWord} [BUY:${a.buyPct}% | SELL:${a.sellPct}%]
     </div>
@@ -2689,6 +3089,7 @@ function renderDetailSheet() {
     <div class="st-line" style="background:#064e3b;color:#a7f3d0;font-weight:700;">
       1:1.6 RR TP:${a.tpPips}p (1.6x Bigger!) | SL:${a.slPips}p
     </div>
+
   `;
 
   if (activeSheetTab === "INPUTS") {
@@ -2696,6 +3097,7 @@ function renderDetailSheet() {
   } else {
     renderAITab(st, p, inp, a);
   }
+  try { syncBotPanel(); } catch (e) {}
 }
 
 function renderInputsTab(st, p, inp) {
@@ -3267,6 +3669,7 @@ async function refreshAllLiveMarket(manualClick = false) {
             === BOT POWER: ${st.botRunning ? 'ON (TRADING ACTIVE - INPUTS LOCKED)' : 'OFF (CLICK START [ON] TO TRADE!)'} ===
           </div>
           <div class="st-line" style="color:#34d399;">Status: ${statusMsg}</div>
+          <div id="botPanelSlot">${(() => { try { return botPanelHTML(st); } catch (e) { return ""; } })()}</div>
           <div class="st-line" style="background:${r3Bg};color:#fff;font-weight:700;">
             Signal: ${a.domPct}% ${sigWord} [BUY:${a.buyPct}% | SELL:${a.sellPct}%]
           </div>
@@ -3443,7 +3846,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <div class="install-bar" id="installBar">
-  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v4.0.1.apk"
+  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.0.0.apk"
      onclick="return downloadApk(this, event)">
     <span class="apk-ico">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#34d399" stroke-width="2"
@@ -3464,7 +3867,7 @@ if ("serviceWorker" in navigator) {
 <script>
 // ---- Android APK download (bottom bar) ----
 const APK_PATH = "/app/brightsignal.apk";
-const APK_NAME = "BrightSignal-v4.0.1.apk";
+const APK_NAME = "BrightSignal-v5.0.0.apk";
 
 function apkStatus(msg, color) {
   const el = document.getElementById("apkStatus");
