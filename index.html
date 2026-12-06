@@ -1649,6 +1649,106 @@ function timedFetch(url, opts = {}, ms = 12000) {
   return fetch(url, Object.assign({}, opts, { signal: ctrl.signal })).finally(() => clearTimeout(t));
 }
 
+// ============================================================================
+// v5.5 — refresh candles for MANY symbols at once (1 request per provider,
+//        then every pair re-analysed with the CURRENT timeframe of the list)
+// ============================================================================
+let REFRESH_BUSY = false;
+async function refreshAllCandles(force) {
+  if (REFRESH_BUSY) return;
+  REFRESH_BUSY = true;
+  try {
+    const tfs = {};
+    for (const sym in pairState) {
+      const st = pairState[sym];
+      const key = st.inputs.signalTF || "15 Minutes (M15)";
+      (tfs[key] = tfs[key] || []).push(sym);
+    }
+
+    for (const tfLabel in tfs) {
+      const map = tfToYahooInterval(tfLabel);
+      const syms = tfs[tfLabel].filter(s => !pairState[s].botRunning);
+
+      // 1) Yahoo chart: one call per symbol, but batched in parallel (browser limit ~6)
+      for (let i = 0; i < syms.length; i += 6) {
+        const chunk = syms.slice(i, i + 6);
+        await Promise.all(chunk.map(async (sym) => {
+          const st = pairState[sym], p = st.meta;
+          try {
+            const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(p.yf)}?interval=${map.iv}&range=${map.rg}`;
+            const r = await timedFetch(url, { cache: "no-store" }, 10000);
+            if (!r.ok) return;
+            const d = await r.json();
+            const res = d.chart && d.chart.result && d.chart.result[0];
+            const q = res && res.indicators && res.indicators.quote && res.indicators.quote[0];
+            if (!q) return;
+            const out = [];
+            for (let k = 0; k < q.close.length; k++) {
+              if (q.open[k] != null && q.high[k] != null && q.low[k] != null && q.close[k] != null)
+                out.push({ open: +q.open[k], high: +q.high[k], low: +q.low[k], close: +q.close[k],
+                           volume: +((q.volume && q.volume[k]) || 100) });
+            }
+            if (out.length >= 30) { st.candles = out.slice(-210); st.liveSource = "Yahoo " + tfLabel.split(" ")[0]; }
+          } catch (e) {}
+        }));
+      }
+
+      // 2) Binance: one call per symbol for crypto pairs (different TF = different interval)
+      const cryptos = syms.filter(s => pairState[s].meta.bn && pairState[s].meta.cat === "CRYPTO");
+      if (cryptos.length) {
+        await Promise.all(cryptos.map(async (sym) => {
+          const st = pairState[sym], p = st.meta;
+          try {
+            const r = await timedFetch(`https://data-api.binance.vision/api/v3/klines?symbol=${p.bn}&interval=${map.bn}&limit=210`, { cache: "no-store" }, 10000);
+            if (!r.ok) return;
+            const bd = await r.json();
+            if (Array.isArray(bd) && bd.length >= 30) {
+              st.candles = bd.map(k => ({ open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] }));
+              st.liveSource = "Binance " + map.bn;
+            }
+          } catch (e) {}
+        }));
+      }
+
+      // 3) Kraken: forex OHLC at the chosen interval
+      const fx = syms.filter(s => pairState[s].meta.kr);
+      if (fx.length) {
+        await Promise.all(fx.map(async (sym) => {
+          const st = pairState[sym], p = st.meta;
+          try {
+            const r = await timedFetch(`https://api.kraken.com/0/public/OHLC?pair=${p.kr}&interval=${map.kr}`, { cache: "no-store" }, 10000);
+            if (!r.ok) return;
+            const kd = await r.json();
+            const key = kd && kd.result && Object.keys(kd.result).find(k => k !== "last");
+            const arr = key ? kd.result[key] : null;
+            if (Array.isArray(arr) && arr.length >= 30)
+              st.candles = arr.slice(-210).map(k => ({ open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +(k[6] || 100) }));
+          } catch (e) {}
+        }));
+      }
+    }
+
+    // 3b) any pair that came back empty keeps a fallback flag: the M15 server feed
+    //     is then allowed to fill it so a card is never blank.
+    for (const sym in pairState) {
+      const st = pairState[sym];
+      if (!st.candles || st.candles.length < 30) st.needsFallback = true;
+      else if (!st.tfFallback) st.needsFallback = false;
+    }
+
+    // 4) re-analyse EVERY pair with whatever timeframe it now has
+    for (const sym in pairState) recalcPairAI(sym);
+    renderPairList();
+    if (selectedSym) {
+      const box = document.getElementById("mktPriceStrip");
+      if (box) renderMarketPriceStrip(pairState[selectedSym]);
+      syncBotPanel();
+    }
+  } finally {
+    REFRESH_BUSY = false;
+  }
+}
+
 async function fetchSinglePairCandles(sym) {
   const st = pairState[sym];
   if (!st) return false;
@@ -1854,6 +1954,8 @@ function calcATR(candles, period = 14) {
 function recalcPairAI(sym) {
   const st = pairState[sym];
   if (!st) return;
+  // analysis is (re)built below -> the pair is no longer "loading"
+  delete RECALC_PENDING[sym];
   // Futures (oil/gas/indices) close at weekends — no gap means "market closed", not an error.
   if (st.lastGapFill) { st.candles = st.lastGapFill; st.lastGapFill = null; }
   const p = st.meta;
@@ -2423,7 +2525,28 @@ function renderPairList() {
     return;
   }
 
-  container.innerHTML = bannerHTML + filtered.map((p, idx) => {
+  // v5.5: pairs whose candles are being reloaded for a new timeframe
+  const pendingCards = Object.keys(RECALC_PENDING)
+    .filter(sym => pairState[sym] && (!pairState[sym].analysis || RECALC_PENDING[sym] === pairState[sym].inputs.signalTF))
+    .filter(sym => { const pp = MT5_PAIRS.find(x => x.sym === sym); return pp && (!q || pp.sym.includes(q) || pp.name.toUpperCase().includes(q)); })
+    .map(sym => {
+      const pp = MT5_PAIRS.find(x => x.sym === sym);
+      const st = pairState[sym];
+      return `<div class="pair-card wait-card">
+        <div class="card-row-1"><div class="sym-group">
+          <div class="sym-icon">${pp.icon}</div>
+          <div style="min-width:0;">
+            <div class="sym-name"><span>${pp.name}</span>
+              <span class="rank-badge rank-inline" style="background:#1e293b;border-color:#475569;color:#cbd5e1;">⏳ ${(st.inputs.signalTF || "M15").split(" ")[0]} লোড হচ্ছে</span>
+            </div>
+            <div class="sym-desc">${pp.desc} • নতুন টাইমফ্রেমের ক্যান্ডেল নামছে…</div>
+          </div>
+        </div></div>
+        <div class="card-footer"><span class="verdict-badge verdict-wait">⏳ ক্যান্ডেল ডাউনলোড হচ্ছে — কিছুক্ষণ পরেই সিগন্যাল</span></div>
+      </div>`;
+    }).join("");
+
+  container.innerHTML = bannerHTML + pendingCards + filtered.map((p, idx) => {
     const st = pairState[p.sym];
     const a = st.analysis;
     const inp = st.inputs;
@@ -2453,10 +2576,10 @@ function renderPairList() {
               <span class="price-tag buy-txt">LAST</span>
               <span class="live-price">${Number(a.price).toFixed(p.digits)}</span>
             </div>
-            <div class="price-meta">নতুন ক্যান্ডেল আসেনি · ${st.liveSource || 'LIVE'}</div>
+            <div class="price-meta">${(() => { try { return marketStatusText(p).txt; } catch (e) { return "নতুন ক্যান্ডেল আসেনি"; } })()}</div>
           </div>
           <div class="card-footer">
-            <span class="verdict-badge verdict-wait">⏸ বাজার বন্ধ — খোলা হলে সিগন্যাল আসবে</span>
+            <span class="verdict-badge verdict-wait">⏸ লেনদেন বন্ধ — ${(() => { try { const msx = marketStatus(p); return msx.nextOpenMs ? "খুলবে " + marketStatusText(p).left + " পরে" : "শীঘ্রই খুলবে"; } catch (e) { return "অপেক্ষা করুন"; } })()}</span>
             <span class="ai-mini-tags">${(inp.signalTF || 'M15').split(' ')[0]} · Sp:${(a.spreadPips !== undefined ? a.spreadPips : p.spread)}p</span>
           </div>
         </div>
@@ -2473,6 +2596,12 @@ function renderPairList() {
     } else {
       verdictHTML = `<span class="verdict-badge verdict-wait">🔍 SCANNING: ${a.domPct}% ${isBuyDom ? 'BUY' : 'SELL'} (Min:${inp.minSignalPercent}%)</span>`;
     }
+    // v5.5 -> is this market actually tradable right now?
+    let mkt = { open: true, txt: "" };
+    try { mkt = marketStatusText(p); } catch (e) {}
+    const mktChip = mkt.open
+      ? `<span class="verdict-badge" style="background:#052e26;color:#6ee7b7;border:1px solid #065f46;">🟢 ${mkt.txt}</span>`
+      : `<span class="verdict-badge" style="background:#3b1505;color:#fdba74;border:1px solid #9a3412;">⏸ লেনদেন বন্ধ • ${mkt.txt}</span>`;
 
     const rankCls = idx === 0 ? "rank-badge top1" : "rank-badge";
     const rankTxt = idx === 0 ? "#1 STRONGEST" : `#${idx + 1}`;
@@ -2511,7 +2640,7 @@ function renderPairList() {
             <span class="price-tag sell-txt">ASK</span>
             <span class="live-price ask-price">${askTxt}</span>
           </div>
-          <div class="price-meta">${tfShort} · Sp:${spNow}p · ${st.liveSource || 'LIVE'}</div>
+          <div class="price-meta">${tfShort} · Sp:${spNow}p · ${st.liveSource || 'LIVE'}${st.tfFallback ? " · M15 ফলব্যাক" : ""}</div>
         </div>
 
         <!-- Dual BUY % and SELL % Bars -->
@@ -2539,6 +2668,7 @@ function renderPairList() {
 
         <div class="card-footer">
           ${verdictHTML}
+          ${mktChip}
         </div>
         ${(() => {
           try {
@@ -2637,6 +2767,15 @@ function renderMarketPriceStrip(st) {
         return `<div class="mkt-money-row">
           <div class="mm-cell"><span class="k">⚡ ${mlot.toFixed(2)} লটে TP</span><span class="v tp">+$${moneyFor(st, a.tpPips, mlot).toFixed(2)}</span><span class="s">${a.tpPips}p · ${Number(a.tpPrice||0).toFixed(dec)}</span></div>
           <div class="mm-cell"><span class="k">SL</span><span class="v sl">-$${moneyFor(st, a.slPips, mlot).toFixed(2)}</span><span class="s">${a.slPips}p · ${Number(a.slPrice||0).toFixed(dec)}</span></div>
+        </div>`;
+      } catch (e) { return ""; }
+    })()}
+    ${(() => {
+      try {
+        const ms = marketStatusText(p);
+        return `<div class="mkt-sync-line" style="color:${ms.open ? '#34d399' : '#fdba74'};font-weight:800;">
+          <span>${ms.open ? "🟢" : "⏸"} ${ms.txt}</span>
+          <span>${ms.open ? "লেনদেন চলছে" : "লেনদেন বন্ধ"}</span>
         </div>`;
       } catch (e) { return ""; }
     })()}
@@ -2773,6 +2912,80 @@ function pipPL(dir, entry, exit, pip) {
 
 // money value of 1 pip for this symbol, for 1.00 lot
 // (gold/silver/oil/index: price move x contract size; forex: $10 per pip per lot)
+// ============================================================================
+// v5.5 — MARKET HOURS (when does this pair actually trade?)
+// weekday session windows in UTC. Weekend gaps handled per category.
+// ============================================================================
+const MARKET_HOURS = {
+  FX:     { open: [21, 0], close: [21, 0], wk: [1, 5], label: "ফরেক্স" },
+  METAL:  { open: [22, 0], close: [21, 0], wk: [1, 5], label: "মেটাল" },
+  ENERGY: { open: [22, 0], close: [21, 0], wk: [1, 5], label: "তেল/গ্যাস" },
+  INDEX:  { open: [13, 30], close: [20, 0], wk: [1, 5], label: "ইনডেক্স/শেয়ার" },
+  CRYPTO: { open: null,      close: null,     wk: [0, 7], label: "ক্রিপ্টো (২৪/৭)" }
+};
+
+// returns { open:bool, label:string, nextOpenMs:number, minsToOpen:number }
+function marketStatus(p, nowMs) {
+  const now = new Date(nowMs || Date.now());
+  const cat = (p && p.cat) || "FX";
+  const rule = MARKET_HOURS[cat] || MARKET_HOURS.FX;
+  const fmtLeft = (ms) => {
+    const m = Math.max(1, Math.round(ms / 60000));
+    if (m < 60) return `${m} মিনিট`;
+    const h = Math.floor(m / 60), mm = m % 60;
+    return mm ? `${h} ঘণ্টা ${mm} মিনিট` : `${h} ঘণ্টা`;
+  };
+  // crypto trades 24/7
+  if (!rule.open) return { open: true, label: "২৪/৭ খোলা", nextOpenMs: 0, minsToOpen: 0, left: "" };
+
+  const day = now.getUTCDay();                     // 0=Sun ... 6=Sat
+  const mins = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const [oh, om] = rule.open, [ch, cm] = rule.close;
+  const openMin = oh * 60 + om, closeMin = ch * 60 + cm;
+  const weekday = rule.wk[0] <= day && day < rule.wk[1];
+
+  let isOpen = false;
+  if (weekday) {
+    if (closeMin > openMin) isOpen = mins >= openMin && mins < closeMin;   // same-day session
+    else isOpen = (mins >= openMin) || (mins < closeMin);                  // overnight session
+  }
+
+  if (isOpen) {
+    // minutes left until the session closes (approximation, good enough for the UI)
+    let left = (closeMin > mins) ? closeMin - mins : (1440 - mins) + closeMin;
+    return { open: true, label: `${rule.label} খোলা • বন্ধ হবে ${fmtLeft(left * 60000)} পরে`,
+             nextOpenMs: 0, minsToOpen: 0, left: fmtLeft(left * 60000) };
+  }
+
+  // find the next opening moment (scan forward minute by minute, max 4 days)
+  const probe = new Date(now.getTime());
+  probe.setUTCSeconds(0, 0);
+  for (let i = 1; i <= 4 * 1440; i++) {
+    probe.setUTCMinutes(probe.getUTCMinutes() + 1);
+    const d = probe.getUTCDay(), m2 = probe.getUTCHours() * 60 + probe.getUTCMinutes();
+    const wd = rule.wk[0] <= d && d < rule.wk[1];
+    if (wd && m2 === openMin) {
+      return { open: false, label: `${rule.label} বন্ধ • খুলবে ${fmtLeft(i * 60000)} পরে`,
+               nextOpenMs: probe.getTime(), minsToOpen: i, left: fmtLeft(i * 60000) };
+    }
+  }
+  return { open: false, label: `${rule.label} বন্ধ`, nextOpenMs: 0, minsToOpen: 0, left: "" };
+}
+
+// live countdown text, refreshed every second by the ticking renderer
+function marketStatusText(p) {
+  const ms = marketStatus(p, Date.now());
+  if (ms.open) return { open: true, txt: ms.label, left: "" };
+  // recompute the remaining time every call so the countdown actually ticks
+  const left = ms.nextOpenMs ? Math.max(0, ms.nextOpenMs - Date.now()) : 0;
+  const m = Math.max(1, Math.round(left / 60000));
+  const txt = m < 60 ? `${m} মিনিট` : (m % 60 ? `${Math.floor(m / 60)} ঘণ্টা ${m % 60} মিনিট` : `${Math.floor(m / 60)} ঘণ্টা`);
+  return { open: false, txt: `${(MARKET_HOURS[(p && p.cat) || "FX"] || MARKET_HOURS.FX).label} বন্ধ • খুলবে ${txt} পরে`, left: txt };
+}
+
+// per-timeframe signal cache: RECALC_PENDING[sym+TF] marks a stale analysis
+const RECALC_PENDING = {};
+
 function pipValuePerLot(st) {
   const m = st.meta || {};
   if (Number(m.pipValuePerLot) > 0) return Number(m.pipValuePerLot);
@@ -3215,6 +3428,7 @@ function renderDetailSheet() {
 
 function renderInputsTab(st, p, inp) {
   const locked = st.botRunning;
+  const a = st.analysis || { domPct: 0, domDir: 1, grade: "-", tpPips: 0, slPips: 0 };
   const body = document.getElementById("sheetBodyContent");
 
   const rows = [
@@ -3298,7 +3512,9 @@ function renderInputsTab(st, p, inp) {
         <button class="mini-btn reset" onclick="resetPairToAuto()">↺ অটো ইনপুট</button>
       </div>
     </div>
-  `;
+    <div id="liveInpEcho" style="font-size:10.5px;color:#34d399;background:#052e26;border:1px solid #065f46;border-radius:8px;padding:6px 9px;margin-bottom:8px;font-family:monospace;">
+      ${p.sym} · ${inp.signalTF.split(" ")[0]} · ${a.domPct}% ${a.domDir > 0 ? "BUY" : "SELL"} · গ্রেড ${a.grade} · TP ${a.tpPips}p / SL ${a.slPips}p
+    </div>`;
 
   rows.forEach(r => {
     if (r.grp) {
@@ -3317,8 +3533,13 @@ function renderInputsTab(st, p, inp) {
     } else {
       ctrlHTML = `
         <input type="number" step="${r.step}" class="num-input" value="${r.val}"
-          ${locked ? 'disabled' : ''}
-          onchange="updateNumericInput('${r.key}', this.value)" />
+          inputmode="decimal" autocomplete="off"
+          onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()"
+          onfocus="this.select()"
+          oninput="updateNumericInput('${r.key}', this.value, true)"
+          onchange="updateNumericInput('${r.key}', this.value)"
+          onkeydown="if(event.key==='Enter'){this.blur();} if(event.key==='Escape'){this.blur();}"
+          ${locked ? 'disabled' : ''} />
       `;
     }
 
@@ -3431,6 +3652,15 @@ function openInputDropdown(key, title) {
       st.inputs[key] = chosen;
       st.isAuto = false;
     }
+    if (key === "signalTF" || key === "maMethod" || key === "maPrice") {
+      // the old timeframe's candles are meaningless for the new TF -> refetch
+      st.candles = [];
+      st.analysis = null;
+      renderPairList();
+      showToast(`টাইমফ্রেম ${chosen.split(" ")[0]} — ক্যান্ডেল লোড হচ্ছে…`);
+      refreshAllCandles(true).then(() => { if (selectedSym) renderDetailSheet(); });
+      return;
+    }
     recalcPairAI(selectedSym);
     renderDetailSheet();
     fetchSinglePairCandles(selectedSym).then(() => { renderDetailSheet(); renderPairList(); });
@@ -3456,14 +3686,20 @@ function openGlobalTFModal() {
     const tf = tfs[idx];
     const shortTF = tf.includes("M15") ? "M15" : tf.includes("M5") ? "M5" : tf.includes("M1") ? "M1" : tf.includes("M30") ? "M30" : tf.includes("H1") ? "H1" : "H4";
     document.getElementById("globalTFBtn").textContent = `TF: ${shortTF} [v]`;
+    // mark every pair stale, then pull that timeframe's candles right away
     MT5_PAIRS.forEach(p => {
-      if (!pairState[p.sym].botRunning) {
-        pairState[p.sym].inputs.signalTF = tf;
-        recalcPairAI(p.sym);
-      }
+      const st = pairState[p.sym];
+      if (!st || st.botRunning) return;
+      st.inputs.signalTF = tf;
+      st.isAuto = false;
+      st.candles = [];              // old-timeframe candles must not feed the signal
+      st.analysis = null;
+      RECALC_PENDING[p.sym] = tf;
+      renderPairCardPending(p.sym);
     });
     renderPairList();
-    showToast(`সকল পেয়ারের টাইমফ্রেম ${shortTF} করা হয়েছে!`);
+    showToast(`সকল পেয়ারের টাইমফ্রেম ${shortTF} — নতুন ক্যান্ডেল লোড হচ্ছে…`);
+    refreshAllCandles(true);
   };
   document.getElementById("ddModalBackdrop").classList.add("open");
 }
@@ -3478,12 +3714,39 @@ function closeDropdownModal() {
   currentModalCallback = null;
 }
 
-function updateNumericInput(key, rawVal) {
+// re-analyse one pair from scratch when its timeframe (or MA settings) change
+function hardRecalcPair(sym) {
+  const st = pairState[sym];
+  if (!st) return;
+  st.analysis = null;
+  RECALC_PENDING[sym] = st.inputs.signalTF || "";
+  recalcPairAI(sym);
+  renderPairList();
+  if (selectedSym === sym) {
+    renderDetailSheet();
+    renderMarketPriceStrip(st);
+    syncBotPanel();
+  }
+}
+
+// placeholder card while the new timeframe's candles are still downloading
+function renderPairCardPending(sym) {
+  RECALC_PENDING[sym] = RECALC_PENDING[sym] || "1";
+}
+
+function updateNumericInput(key, rawVal, live) {
   if (!selectedSym) return;
   const st = pairState[selectedSym];
-  if (st.botRunning) return;
+  if (st.botRunning) { if (!live) showToast("বট [ON] — আগে STOP [OFF] চাপুন"); return; }
   const num = parseFloat(rawVal);
-  if (isNaN(num)) return;
+  if (rawVal === "" || rawVal === "-" || isNaN(num)) return;   // typing in progress
+  // simple guards: timeframe periods / hours must stay in range
+  const RANGE = { fastMA: [2, 200], slowMA: [3, 400], atrPeriod: [2, 100], minSignalPercent: [0, 95],
+                  startHour: [0, 23], endHour: [1, 24], slippagePips: [1, 500], atrMultiplier: [0.1, 10] };
+  if (RANGE[key] && (num < RANGE[key][0] || num > RANGE[key][1])) {
+    if (!live) showToast(`${key}: ${RANGE[key][0]} – ${RANGE[key][1]} এর মধ্যে দিন`);
+    return;
+  }
   if (key === "minLot") {                       // v5.3: signal-lot size lives on the bot
     const bot = ensureBot(st);
     bot.minLot = Math.max(0.01, Math.round(num * 100) / 100);
@@ -3496,8 +3759,20 @@ function updateNumericInput(key, rawVal) {
   st.inputs[key] = num;
   st.isAuto = false;
   recalcPairAI(selectedSym);
-  renderDetailSheet();
-  showToast(`${key} = ${num} সেট করা হয়েছে!`);
+  if (live) {
+    // typing: only refresh the numbers, never rebuild the form (would steal focus)
+    renderPairList();
+    renderMarketPriceStrip(st);
+    syncBotPanel();
+    const a = st.analysis;
+    if (a) {
+      const live1 = document.getElementById("liveInpEcho");
+      if (live1) live1.textContent = `${key} = ${num} → ${a.domPct}% ${a.domDir > 0 ? "BUY" : "SELL"} · গ্রেড ${a.grade}`;
+    }
+  } else {
+    renderDetailSheet();
+    showToast(`${key} = ${num} সেট করা হয়েছে!`);
+  }
 }
 
 // ============================================================================
@@ -3679,7 +3954,13 @@ async function refreshAllLiveMarket(manualClick = false) {
             const item = d.pairs[sym];
             const st = pairState[sym];
             if (st && item) {
-              if (item.candles && item.candles.length >= 30) {
+              const tfNow = (st.inputs.signalTF || "15 Minutes (M15)");
+              const apiTFok = tfNow.indexOf("15 Minutes") === 0            // the API serves M15…
+                              || st.needsFallback                            // …or this pair has no candles
+                              || !st.candles || st.candles.length < 30;
+              if (apiTFok && tfNow.indexOf("15 Minutes") !== 0 && item.candles && item.candles.length >= 30)
+                st.tfFallback = true;                                       // flag it in the UI
+              if (item.candles && item.candles.length >= 30 && apiTFok) {
                 st.candles = item.candles.map(arr => ({
                   open: Number(arr[0]),
                   high: Number(arr[1]),
@@ -3688,6 +3969,7 @@ async function refreshAllLiveMarket(manualClick = false) {
                   volume: Number(arr[4] || 100)
                 }));
               } else if (item.bid && st.candles.length > 0) {
+                // just tick the last candle with the live price — works for every TF
                 const last = st.candles[st.candles.length - 1];
                 last.close = Number(item.bid);
                 if (last.close > last.high) last.high = last.close;
@@ -3931,6 +4213,8 @@ refreshAllLiveMarket = async function (manualClick = false) {
     ]);
   } catch (e) { done = false; }
 
+  // v5.5: the server feed is always M15 — re-pull every pair at its OWN timeframe
+  try { await refreshAllCandles(true); } catch (e) {}
   try { renderPairList(); } catch (e) {}
 
   const ready = Object.keys(pairState).filter((k) => pairState[k].analysis).length;
@@ -3973,7 +4257,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <div class="install-bar" id="installBar">
-  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.4.0.apk"
+  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.5.0.apk"
      onclick="return downloadApk(this, event)">
     <span class="apk-ico">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#34d399" stroke-width="2"
@@ -3994,7 +4278,7 @@ if ("serviceWorker" in navigator) {
 <script>
 // ---- Android APK download (bottom bar) ----
 const APK_PATH = "/app/brightsignal.apk";
-const APK_NAME = "BrightSignal-v5.4.0.apk";
+const APK_NAME = "BrightSignal-v5.5.0.apk";
 
 function apkStatus(msg, color) {
   const el = document.getElementById("apkStatus");
