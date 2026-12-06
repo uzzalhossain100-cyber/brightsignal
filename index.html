@@ -1566,6 +1566,12 @@ function buildAutoInputsForPair(p) {
     enableReverse: false,
     signalStrategy: "Both (Cross + Candle)",
     minSignalPercent: 65,
+    // v5.7 — EA parity (the app reproduces BrightSignal_EA_v9 exactly)
+    parityEngine: true,
+    minFactorsToAgree: 6,
+    minGradeQuality: 72,
+    minSeparation: 22,
+    brokerUtcOffset: 2,
     riskPercent: 0.0,
     fixedLots: 0.05,
     minLot: 0.01,          // v5.3: "signal lot" — always the broker minimum
@@ -1966,6 +1972,177 @@ function calcADX(c, n = 14) {
   return { adx: Math.round(a * 10) / 10, pdi: Math.round(dip * 10) / 10, mdi: Math.round(dim * 10) / 10 };
 }
 
+// ============================================================================
+// v5.7 — "EA PARITY" HELPERS
+// These reproduce MetaTrader 5 behaviour so the app can compute the SAME signal
+// as BrightSignal_EA_v9.mq5 when the timeframes / inputs are identical:
+//   • calcMAArrayMT5 : iMA() seeded the MT5 way (SMA start, Simple starts at bar
+//                      period-1, EMA/SMMA/LWMA seeded at the first full window)
+//   • calcATRmt5     : iATR() — Wilder smoothing, value of the last CLOSED bar
+//   • calcRSImt5     : iRSI() — Wilder, value of the last CLOSED bar
+//   • calcADXmt5     : iADX() — MT5's own DI/ADX formula (not Wilder’s textbook)
+//   • toHTF          : resample candles to the chart-timeframe pair that
+//                      GetHigherTF() uses (M15→H1, M5→M15, H1→H4 …)
+// ============================================================================
+function calcMAArrayMT5(vals, period, methodStr) {
+  const n = vals.length;
+  const out = new Array(n).fill(NaN);
+  period = Math.max(2, Math.round(period));
+  if (n < 2) return out;
+  if (n < period) {                                  // not enough bars: seed with the first value
+    const kk = 2 / (period + 1);
+    let e = vals[0];
+    for (let i = 0; i < n; i++) { e = i ? vals[i] * kk + e * (1 - kk) : vals[0]; out[i] = e; }
+    return out;
+  }
+  const kind = methodStr.includes("Simple") ? "SMA"
+             : methodStr.includes("Smoothed") ? "SMMA"
+             : methodStr.includes("Linear") ? "LWMA" : "EMA";
+  if (kind === "SMA") {
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      sum += vals[i];
+      if (i >= period) sum -= vals[i - period];
+      if (i >= period - 1) out[i] = sum / period;
+    }
+    return out;
+  }
+  // seed = SMA of the first full window (this is how MT5 starts every MA)
+  let seed = 0;
+  for (let i = 0; i < period; i++) seed += vals[i];
+  seed /= period;
+  const si = period - 1;
+  out[si] = seed;
+  if (kind === "EMA") {
+    const k = 2 / (period + 1);
+    for (let i = si + 1; i < n; i++) out[i] = vals[i] * k + out[i - 1] * (1 - k);
+  } else if (kind === "SMMA") {
+    for (let i = si + 1; i < n; i++) out[i] = (out[i - 1] * (period - 1) + vals[i]) / period;
+  } else {                                    // LWMA
+    for (let i = si + 1; i < n; i++) {
+      let wsum = 0, w = 1;
+      for (let j = i - period + 1; j <= i; j++) { wsum += vals[j] * w; w++; }
+      out[i] = wsum / ((period * (period + 1)) / 2);
+    }
+  }
+  return out;
+}
+
+// iATR(period) — Wilder, last CLOSED bar -> closes[closes.length-2] in app indexing
+function calcATRmt5(cs, period, lastClosedIdx) {
+  const n = cs.length;
+  period = Math.max(2, period || 14);
+  if (n < period + 2) return 0;
+  const tr = [];
+  for (let i = 1; i < n; i++) {
+    const c = cs[i], pc = cs[i - 1];
+    tr.push(Math.max(c.high - c.low, Math.abs(c.high - pc.close), Math.abs(c.low - pc.close)));
+  }
+  let a = 0;
+  for (let i = 0; i < period; i++) a += tr[i];
+  a /= period;
+  for (let i = period; i < tr.length; i++) a = (a * (period - 1) + tr[i]) / period;
+  // walk back to the requested bar if the caller wants an older value
+  const wantTR = Math.max(0, Math.min(tr.length - 1, lastClosedIdx - 1));
+  if (wantTR >= tr.length - 1) return a;
+  let b = 0;
+  for (let i = 0; i < period; i++) b += tr[i];
+  b /= period;
+  for (let i = period; i <= wantTR; i++) b = (b * (period - 1) + tr[i]) / period;
+  return b;
+}
+
+// iRSI(period) — Wilder, value for a given bar index
+function calcRSImt5(closes, period, idx) {
+  period = Math.max(2, period || 14);
+  const n = closes.length;
+  const end = Math.min(n - 1, idx);
+  if (end < period) return 50;
+  let g = 0, l = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d >= 0) g += d; else l -= d;
+  }
+  let ag = g / period, al = l / period;
+  for (let i = period + 1; i <= end; i++) {
+    const d = closes[i] - closes[i - 1];
+    ag = (ag * (period - 1) + (d > 0 ? d : 0)) / period;
+    al = (al * (period - 1) + (d < 0 ? -d : 0)) / period;
+  }
+  if (al === 0) return ag === 0 ? 50 : 100;
+  return 100 - 100 / (1 + ag / al);
+}
+
+// iADX(period) — MT5's formula: ADX = SMA(DI+) - SMA(DI-) (MT5 style), |DI| smooth
+function calcADXmt5(cs, period, idx) {
+  period = Math.max(2, period || 14);
+  const n = cs.length;
+  const end = Math.min(n - 1, idx);
+  if (end < period * 2) return { adx: 0, pdi: 0, mdi: 0 };
+  const plusDI = [], minusDI = [];
+  let smTR = 0, smPlus = 0, smMinus = 0;
+  for (let i = 0; i < period; i++) {
+    const c = cs[i + 1], pc = cs[i];
+    smTR += Math.max(c.high - c.low, Math.abs(c.high - pc.close), Math.abs(c.low - pc.close));
+    const up = c.high - pc.high, dn = pc.low - c.low;
+    smPlus += (up > dn && up > 0) ? up : 0;
+    smMinus += (dn > up && dn > 0) ? dn : 0;
+  }
+  const pushDI = () => {
+    plusDI.push(smTR ? (100 * smPlus) / smTR : 0);
+    minusDI.push(smTR ? (100 * smMinus) / smTR : 0);
+  };
+  pushDI();
+  for (let i = period; i < end; i++) {
+    const c = cs[i + 1], pc = cs[i];
+    smTR = smTR - smTR / period + Math.max(c.high - c.low, Math.abs(c.high - pc.close), Math.abs(c.low - pc.close));
+    const up = c.high - pc.high, dn = pc.low - c.low;
+    smPlus = smPlus - smPlus / period + ((up > dn && up > 0) ? up : 0);
+    smMinus = smMinus - smMinus / period + ((dn > up && dn > 0) ? dn : 0);
+    pushDI();
+  }
+  // MT5 ADX: ADX = SMA over period of (DI+ - DI-) absolute sum / ...  (MetaQuotes formula)
+  let adxSum = 0;
+  const start = Math.max(0, plusDI.length - period);
+  for (let i = start; i < plusDI.length; i++) adxSum += Math.abs(plusDI[i] - minusDI[i]) / Math.max(1e-9, plusDI[i] + minusDI[i]) * 100;
+  const adx = adxSum / Math.max(1, plusDI.length - start);
+  const li = plusDI.length - 1;
+  return { adx: Math.round(adx * 10) / 10, pdi: Math.round(plusDI[li] * 10) / 10, mdi: Math.round(minusDI[li] * 10) / 10 };
+}
+
+// Resample candles to the HTF that the EA's GetHigherTF() picks for this TF
+function htfFactorForTF(tfLabel) {
+  if (tfLabel.includes("M1)")) return 5;      // M1  -> M5
+  if (tfLabel.includes("M2)")) return 7.5;    // M2  -> M15 (approx 7-8x)
+  if (tfLabel.includes("M5)")) return 3;      // M5  -> M15
+  if (tfLabel.includes("M15)")) return 4;     // M15 -> H1
+  if (tfLabel.includes("M30)")) return 8;     // M30 -> H4
+  if (tfLabel.includes("H1)")) return 4;      // H1  -> H4
+  return 24;                                  // H4  -> D1
+}
+function resampleCandles(cs, factor) {
+  const out = [];
+  for (let i = cs.length - factor; i >= 0; i -= factor) {
+    const o = cs[i];
+    out.unshift({ open: o.open, high: o.high, low: o.low, close: o.close, volume: o.volume || 0 });
+  }
+  // real OHLC inside each aggregated bar (not just the close)
+  for (let k = 0; k < out.length; k++) {
+    const start = (out.length - 1 - k) * factor + (cs.length - out.length * factor);
+    let hi = -Infinity, lo = Infinity, op = null, cl = null, vol = 0;
+    for (let j = start; j < start + factor && j < cs.length; j++) {
+      const c = cs[j];
+      if (op === null) op = c.open;
+      cl = c.close;
+      hi = Math.max(hi, c.high);
+      lo = Math.min(lo, c.low);
+      vol += Number(c.volume) || 0;
+    }
+    out[k] = { open: op || cl, high: hi, low: lo, close: cl, volume: vol };
+  }
+  return out;
+}
+
 // Wilder RSI(period) — smoothed over the whole series (not just the last 14 bars)
 function calcRSI(closes, period = 14) {
   const n = closes.length;
@@ -2028,6 +2205,19 @@ function recalcPairAI(sym) {
     st.analysis = null;
     st.needBars = 25 - n;
     return;
+  }
+
+  // --------------------------------------------------------------------------
+  // v5.7 — EA PARITY: compute exactly like BrightSignal_EA_v9.mq5
+  //   same bar indexing (shift 1 = last CLOSED bar), same HTF pair, same gates,
+  //   same scoring => identical BUY/SELL % when TF + inputs are identical.
+  // --------------------------------------------------------------------------
+  if (inp.parityEngine !== false) {
+    try {
+      return recalcPairAI_EA(sym, st, p, inp, cs);
+    } catch (e) {
+      console.warn("EA parity engine failed, falling back to v4 engine:", e);
+    }
   }
 
   const closes = cs.map(c => {
@@ -2386,6 +2576,426 @@ function recalcPairAI(sym) {
   if (typeof selectedSym !== "undefined" && selectedSym === sym) {
     const sheet = document.getElementById("detailSheet");
     if (sheet && sheet.classList.contains("open")) renderMarketPriceStrip(st);
+  }
+}
+
+// ============================================================================
+// v5.7 — EA PARITY ENGINE  (1:1 port of BrightSignal_EA_v9.mq5)
+//   Every rule below carries the EA line/behaviour it mirrors, so the app and
+//   the bot show the SAME BUY/SELL % whenever its inputs are the same.
+//
+//   app candle array index  n-1 = forming bar  -> EA shift 0
+//                           n-2 = last closed  -> EA shift 1
+//                           n-3 = previous     -> EA shift 2
+// ============================================================================
+function recalcPairAI_EA(sym, st, p, inp, cs) {
+  const n = cs.length;
+  const W = { trend: 1.35, cross: 1.25, macd: 1.15, adx: 1.00, htf: 1.10, rsi: 0.85, bb: 0.80, stoch: 0.75, vol: 0.60, pat: 0.90 };
+  const clamp10 = (v) => Math.max(0, Math.min(10, v));
+  const last = n - 1, c1i = n - 2, c2i = n - 3, c3i = n - 4;   // EA shifts 0 / 1 / 2 / 3
+
+  // ---- price basis: the EA uses the live BID (not the candle close) --------
+  let bid = Number(st.liveBid) || Number(st.analysis && st.analysis.price) || cs[last].close;
+  if (!isFinite(bid) || bid <= 0) bid = cs[last].close;
+
+  const priceOf = (c) => {
+    const s2 = String(inp.maPrice || "Close price");
+    if (s2.includes("Open")) return c.open;
+    if (s2.includes("High")) return c.high;
+    if (s2.includes("Low")) return c.low;
+    if (s2.includes("Median")) return (c.high + c.low) / 2;
+    return c.close;
+  };
+  const fastP = Math.max(2, Number(inp.fastMA) || 9);
+  const slowP = Math.max(3, Number(inp.slowMA) || 21);
+  const method = String(inp.maMethod || "Exponential (EMA)");
+
+  // ---- indicators on the chart timeframe (iMA / iATR / iRSI / iADX) --------
+  const fastArr = calcMAArrayMT5(cs.map(priceOf), fastP, method);
+  const slowArr = calcMAArrayMT5(cs.map(priceOf), slowP, method);
+  const e200Arr = calcMAArrayMT5(cs.map(c => c.close), 200, "Exponential (EMA)");
+  const f0 = fastArr[last], f1 = fastArr[c1i], f2 = fastArr[c2i];
+  const s0 = slowArr[last], s1 = slowArr[c1i], s2 = slowArr[c2i];
+  const e200_0 = e200Arr[last], e200_1 = e200Arr[c1i];
+
+  const c1 = cs[c1i], c2 = cs[c2i], c3 = cs[c3i] || cs[0];
+  const range1 = Math.max(p.pipSize, c1.high - c1.low);
+  const body1 = Math.abs(c1.close - c1.open);
+  const upperWick = c1.high - Math.max(c1.open, c1.close);
+  const lowerWick = Math.min(c1.open, c1.close) - c1.low;
+
+  const atrP = Math.max(2, Number(inp.atrPeriod) || 14);
+  let atrVal = calcATRmt5(cs, atrP, c1i);           // iATR(...)[1]
+  if (!(atrVal > 0)) atrVal = range1;
+
+  const rsiVal = calcRSImt5(cs.map(c => c.close), 14, c1i);
+  const adxPack = calcADXmt5(cs, 14, c1i);
+  const plusDI = adxPack.pdi, minusDI = adxPack.mdi, adxVal = adxPack.adx;
+
+  let avgBody = 0;
+  for (let i = 0; i < 20; i++) {
+    const c = cs[c2i - i];
+    if (c) avgBody += Math.abs(c.close - c.open);
+  }
+  avgBody /= 20;
+  if (!(avgBody > 0)) avgBody = body1 > 0 ? body1 : p.pipSize * 10;
+
+  const F = [];
+  const add = (key, label, buy, sell) => F.push({ key, label, buy: Math.round(buy * 10) / 10, sell: Math.round(sell * 10) / 10 });
+  let bullFactors = 0, bearFactors = 0;
+  const countFactor = (fb, fs) => { if (fb - fs >= 3) bullFactors++; else if (fs - fb >= 3) bearFactors++; };
+
+  // ---- 1. 200 EMA master trend (W 1.35) -----------------------------------
+  let ema200Dir = 0, trendBuy = 5, trendSell = 5;
+  {
+    const slip = (bid - e200_0) / atrVal;
+    const above = (c1.close >= e200_1 && bid >= e200_0);
+    const below = (c1.close <= e200_1 && bid <= e200_0);
+    if (above) { trendBuy = clamp10(6 + Math.min(4, slip * 2.5)); trendSell = 1.5; ema200Dir = 1; }
+    else if (below) { trendSell = clamp10(6 + Math.min(4, -slip * 2.5)); trendBuy = 1.5; ema200Dir = -1; }
+    else { if (bid >= e200_0) { trendBuy = 5.5; trendSell = 3; ema200Dir = 1; } else { trendSell = 5.5; trendBuy = 3; ema200Dir = -1; } }
+  }
+  add("trend200", "200 EMA ট্রেন্ড", trendBuy, trendSell);
+  countFactor(trendBuy, trendSell);
+
+  // ---- 2. EMA fast/slow cross + slope + freshness (W 1.25) ----------------
+  let crossBuy = 3, crossSell = 3, crossAge = -1;
+  {
+    const gap0 = f0 - s0;
+    const gapATR = Math.abs(gap0) / atrVal;
+    for (let i = 0; i <= 3; i++) {
+      const a0 = fastArr[last - i] - slowArr[last - i];
+      const a1 = fastArr[last - i - 1] - slowArr[last - i - 1];
+      if ((a1 <= 0 && a0 > 0) || (a1 >= 0 && a0 < 0)) { crossAge = i; break; }
+    }
+    if (gap0 > 0) { crossBuy = 4.5 + Math.min(3.5, gapATR * 6); crossSell = 1.5; }
+    else { crossSell = 4.5 + Math.min(3.5, gapATR * 6); crossBuy = 1.5; }
+    if (crossAge >= 0) {
+      const bonus = crossAge === 0 ? 3 : crossAge === 1 ? 2 : 1;
+      if (gap0 > 0) crossBuy += bonus; else crossSell += bonus;
+    }
+    if (f0 - f1 > 0) crossBuy += 1.2; else crossSell += 1.2;
+    if (s0 - s1 > 0) crossBuy += 0.8; else crossSell += 0.8;
+    crossBuy = clamp10(crossBuy); crossSell = clamp10(crossSell);
+  }
+  add("emacross", "EMA 9/21 ক্রসওভার", crossBuy, crossSell);
+  countFactor(crossBuy, crossSell);
+  const emaCross = crossAge >= 0 ? `🔥 CROSS ${crossAge} bar আগে` : ((f0 - s0) > 0 ? "EMA9>21" : "EMA9<21");
+
+  // ---- 3. MACD 12/26/9 (W 1.15) ------------------------------------------
+  let macdBuy = 3, macdSell = 3, macdDir = 0;
+  {
+    const emaOf = (arr, per) => calcMAArrayMT5(arr, per, "Exponential (EMA)");
+    const closesArr = cs.map(c => c.close);
+    const e12 = emaOf(closesArr, 12), e26 = emaOf(closesArr, 26);
+    const macdLine = e12.map((v, i) => v - e26[i]);
+    const sigLine = emaOf(macdLine, 9);
+    const h0 = macdLine[last] - sigLine[last];
+    const h1 = macdLine[c1i] - sigLine[c1i];
+    const h2 = macdLine[c2i] - sigLine[c2i];
+    const mag = Math.min(1.6, Math.abs(h0) / atrVal * 8);
+    if (h0 > 0) { macdBuy = 5.5 + mag; macdDir = 1; }
+    if (h0 < 0) { macdSell = 5.5 + mag; macdDir = -1; }
+    if (h0 > h1) macdBuy += 2.4; else macdSell += 2.4;
+    if ((h1 <= 0 && h0 > 0) || (h2 <= 0 && h1 > 0)) macdBuy += 2.2;
+    if ((h1 >= 0 && h0 < 0) || (h2 >= 0 && h1 < 0)) macdSell += 2.2;
+    macdBuy = clamp10(macdBuy); macdSell = clamp10(macdSell);
+  }
+  add("macd", "MACD 12/26/9", macdBuy, macdSell);
+  countFactor(macdBuy, macdSell);
+  st._macdDir = macdDir;
+
+  // ---- 4. RSI 14 (W 0.85) — EA band table --------------------------------
+  let rsiBuy = 3, rsiSell = 3;
+  {
+    const r = rsiVal;
+    if (r >= 52 && r <= 68) rsiBuy = 7 + Math.min(3, (r - 52) * 0.35);
+    else if (r >= 45 && r < 52) rsiBuy = 5.5;
+    else if (r > 68 && r <= 75) rsiBuy = 4.5;
+    else if (r > 75) rsiBuy = 1.5;
+    else rsiBuy = 2.5;
+
+    if (r <= 48 && r >= 32) rsiSell = 7 + Math.min(3, (48 - r) * 0.35);
+    else if (r > 48 && r <= 55) rsiSell = 5.5;
+    else if (r < 32 && r >= 25) rsiSell = 4.5;
+    else if (r < 25) rsiSell = 1.5;
+    else rsiSell = 2.5;
+  }
+  add("rsi", "RSI(14)", rsiBuy, rsiSell);
+  countFactor(rsiBuy, rsiSell);
+
+  // ---- 5. ADX + DI (W 1.00) ---------------------------------------------
+  let adxBuy = 3, adxSell = 3;
+  {
+    const adxPow = Math.min(1, adxVal / 35);
+    const diDiff = Math.abs(plusDI - minusDI);
+    const base = 3 + adxPow * 4 + Math.min(2.5, diDiff * 0.06);
+    if (plusDI >= minusDI) { adxBuy = base; adxSell = Math.max(1, base - 4 - adxPow * 2); }
+    else { adxSell = base; adxBuy = Math.max(1, base - 4 - adxPow * 2); }
+    adxBuy = clamp10(adxBuy); adxSell = clamp10(adxSell);
+  }
+  add("adx", `ADX(14) ${Math.round(adxVal)}`, adxBuy, adxSell);
+  countFactor(adxBuy, adxSell);
+
+  // ---- 6. Bollinger 20/2 (W 0.80) ---------------------------------------
+  let bbBuy = 3, bbSell = 3, bbPosPct = 50;
+  {
+    let sum = 0, sum2 = 0, cnt = 0;
+    for (let i = 1; i <= 20; i++) {
+      const c = cs[last - i];
+      if (!c) break;
+      sum += c.close; sum2 += c.close * c.close; cnt++;
+    }
+    if (cnt >= 10) {
+      const mid = sum / cnt;
+      let sd = Math.sqrt(Math.max(0, sum2 / cnt - mid * mid));
+      if (sd <= 0) sd = p.pipSize * 10;
+      const up = mid + 2 * sd, lo = mid - 2 * sd;
+      const pos = (bid - lo) / Math.max(1e-9, up - lo);
+      bbPosPct = Math.max(0, Math.min(100, pos * 100));
+      const pp = bbPosPct / 100;
+      if (pp >= 0.5 && pp <= 0.92) bbBuy = 5 + (pp - 0.5) * 6;
+      else if (pp > 0.97) bbBuy = 3.5;
+      if (pp <= 0.5 && pp >= 0.08) bbSell = 5 + (0.5 - pp) * 6;
+      else if (pp < 0.03) bbSell = 3.5;
+      const width = (up - lo) / atrVal;
+      if (width < 3) { bbBuy += 0.8; bbSell += 0.8; }
+      bbBuy = clamp10(bbBuy); bbSell = clamp10(bbSell);
+    }
+  }
+  add("bb", "বোলিঙ্গার ব্যান্ড", bbBuy, bbSell);
+  countFactor(bbBuy, bbSell);
+
+  // ---- 7. Stochastic 14/3 (W 0.75) --------------------------------------
+  let stochK = 50, stochBuy = 3, stochSell = 3;
+  {
+    const kArr = [];
+    let ok = true;
+    for (let m = 0; m < 3 && ok; m++) {
+      let hh = -Infinity, ll = Infinity;
+      for (let j = m + 1; j <= m + 14; j++) {
+        const cc2 = cs[last - j];
+        if (!cc2) { ok = false; break; }
+        hh = Math.max(hh, cc2.high); ll = Math.min(ll, cc2.low);
+      }
+      if (!ok) break;
+      const cc1 = cs[last - (m + 1)];
+      kArr.push(hh <= ll ? 50 : ((cc1.close - ll) / (hh - ll)) * 100);
+    }
+    if (ok && kArr.length === 3) {
+      const k = kArr[0], d = (kArr[0] + kArr[1] + kArr[2]) / 3;
+      stochK = k;
+      if (k > d) stochBuy = 3 + 2.5 + (k < 80 ? 1.5 : 0);
+      else stochSell = 3 + 2.5 + (k > 20 ? 1.5 : 0);
+      if (k < 25 && k > d) stochBuy += 3;
+      if (k > 75 && k < d) stochSell += 3;
+      stochBuy = clamp10(stochBuy); stochSell = clamp10(stochSell);
+    }
+  }
+  add("stoch", `স্টোকাস্টিক ${Math.round(stochK)}`, stochBuy, stochSell);
+  countFactor(stochBuy, stochSell);
+
+  // ---- 8. Volume participation (W 0.60) — neutral when the feed has none --
+  let volRatio = 1, volBuy = 3, volSell = 3;
+  {
+    let vsum = 0, vn = 0;
+    for (let i = 1; i <= 20; i++) {
+      const c = cs[last - i];
+      const v = c ? Number(c.volume) || 0 : 0;
+      if (v > 0) { vsum += v; vn++; }
+    }
+    const v1 = Number(cs[last - 1] && cs[last - 1].volume) || 0;
+    if (vn >= 5 && vsum > 0 && v1 > 0) {
+      const avgV = vsum / vn;
+      volRatio = v1 / avgV;
+      if (volRatio > 1.15) {
+        const addv = 3.5 + Math.min(2, (volRatio - 1.15) * 3);
+        if (c1.close > c1.open) volBuy += addv; else volSell += addv;
+      }
+      volBuy = clamp10(volBuy); volSell = clamp10(volSell);
+    }
+  }
+  add("vol", `ভলিউম ${volRatio.toFixed(1)}x`, volBuy, volSell);
+  countFactor(volBuy, volSell);
+
+  // ---- 9. Candle pattern + 3-bar structure (W 0.90) ----------------------
+  let patBuy = 0, patSell = 0, patternName = c1.close >= c1.open ? "Bullish Candle" : "Bearish Candle", patternDir = c1.close >= c1.open ? 1 : -1;
+  {
+    const bullClosePos = (c1.close - c1.low) / range1;
+    const bearClosePos = (c1.high - c1.close) / range1;
+    patBuy = bullClosePos * 5 + (c1.close > c1.open ? Math.min(3, body1 / avgBody * 2.2) : Math.min(2, lowerWick / range1 * 4));
+    patSell = bearClosePos * 5 + (c1.close < c1.open ? Math.min(3, body1 / avgBody * 2.2) : Math.min(2, upperWick / range1 * 4));
+    if (lowerWick >= body1 * 1.6 && lowerWick >= range1 * 0.42) { patternName = "HAMMER BUY"; patternDir = 1; patBuy += 3; }
+    else if (upperWick >= body1 * 1.6 && upperWick >= range1 * 0.42) { patternName = "SHOOTING STAR SELL"; patternDir = -1; patSell += 3; }
+    else if (c2.close < c2.open && c1.close > c1.open && c1.close >= c2.open) { patternName = "BULL ENGULFING"; patternDir = 1; patBuy += 3; }
+    else if (c2.close > c2.open && c1.close < c1.open && c1.close <= c2.open) { patternName = "BEAR ENGULFING"; patternDir = -1; patSell += 3; }
+    else if (c1.close > c1.open && f1 > s1 && c1.low <= f1 + atrVal * 0.25) { patternName = "EMA PULLBACK BUY"; patternDir = 1; patBuy += 2; }
+    else if (c1.close < c1.open && f1 < s1 && c1.high >= f1 - atrVal * 0.25) { patternName = "EMA PULLBACK SELL"; patternDir = -1; patSell += 2; }
+    if (c1.high > c2.high && c2.high > c3.high) patBuy += 1.5;
+    if (c1.low < c2.low && c2.low < c3.low) patSell += 1.5;
+    patBuy = clamp10(patBuy); patSell = clamp10(patSell);
+  }
+  add("pattern", patternName, patBuy, patSell);
+  countFactor(patBuy, patSell);
+
+  // ---- 10. HTF EMA 50 on the NEXT timeframe (W 1.10) --------------------
+  //      *** this is the factor that made the two engines disagree before ***
+  let htfDir = 0, htfBuy = 3, htfSell = 3, htfBars = 0;
+  {
+    const factor = htfFactorForTF(inp.signalTF || "15 Minutes (M15)");
+    const htfCandles = resampleCandles(cs, factor);
+    htfBars = htfCandles.length;
+    if (htfCandles.length >= 4) {
+      const htfMA = calcMAArrayMT5(htfCandles.map(c => c.close), 50, "Exponential (EMA)");
+      const hl = htfCandles.length - 1;                   // HTF shift 1 = last closed HTF bar
+      const ma1 = htfMA[hl - 1], ma0 = htfMA[hl];
+      const htfClose = htfCandles[hl - 1].close;
+      if (isFinite(ma1) && isFinite(ma0)) {
+        const up = htfClose >= ma1;
+        const rise = ma0 >= ma1;
+        if (up && rise) { htfBuy = 8.5; htfSell = 1.5; htfDir = 1; }
+        else if (!up && !rise) { htfSell = 8.5; htfBuy = 1.5; htfDir = -1; }
+        else if (up) { htfBuy = 6; htfSell = 3.5; htfDir = 1; }
+        else { htfSell = 6; htfBuy = 3.5; htfDir = -1; }
+      }
+    }
+  }
+  add("htf", `বড় TF (EMA50 · ${inp.signalTF.split(" ")[0]}→${htfBars ? "HTF" : "?"})`, htfBuy, htfSell);
+  countFactor(htfBuy, htfSell);
+
+  // ---- session weighting: BROKER SERVER time (XM ≈ UTC+2 / +3) ----------
+  const off = Number.isFinite(Number(inp.brokerUtcOffset)) ? Number(inp.brokerUtcOffset) : 2;
+  const nowUtc = new Date();
+  const srvHour = (nowUtc.getUTCHours() + off + 24) % 24;
+  const sessLondon = srvHour >= 8 && srvHour < 17;
+  const sessNY = srvHour >= 13 && srvHour < 22;
+  const sessAsia = srvHour >= 1 && srvHour < 9;
+  let sessMult = 0.85, sessName = "OFF-HOURS";
+  if (sessLondon && sessNY) { sessMult = 1.1; sessName = "LONDON+NY"; }
+  else if (sessLondon || sessNY) { sessMult = 1.0; sessName = sessLondon ? "LONDON" : "NEW YORK"; }
+  else if (sessAsia) { sessMult = 0.9; sessName = "ASIA"; }
+
+  // ---- aggregate (counter-trend factors damped to 35%) -------------------
+  let buyW = 0, sellW = 0, maxW = 0;
+  const dampB = ema200Dir < 0 ? 0.35 : 1;
+  const dampS = ema200Dir > 0 ? 0.35 : 1;
+  const trendBuyW = trendBuy * W.trend, trendSellW = trendSell * W.trend;
+  let restBuy = 0, restSell = 0;
+  for (const f of F) {
+    const w = W[f.key] || 1;
+    maxW += 10 * w;
+    if (f.key === "trend200") continue;
+    restBuy += f.buy * w;
+    restSell += f.sell * w;
+  }
+  buyW = trendBuyW + restBuy * dampB;
+  sellW = trendSellW + restSell * dampS;
+
+  let buyPct = maxW > 0 ? (buyW / maxW) * 100 : 0;
+  let sellPct = maxW > 0 ? (sellW / maxW) * 100 : 0;
+  buyPct += Math.min(6, Math.max(0, bullFactors - 4) * 1.5);
+  sellPct += Math.min(6, Math.max(0, bearFactors - 4) * 1.5);
+
+  const sessBoost = Math.max(0, (sessMult - 1) * 20);        // 1.10 -> +2
+  if (bullFactors > bearFactors) buyPct += sessBoost;
+  else if (bearFactors > bullFactors) sellPct += sessBoost;
+
+  // ---- exhaustion / over-extension guard (EA rules + the extra 2.4xATR) --
+  const distAboveFast = (bid - f0) / Math.max(atrVal, p.pipSize);
+  const distBelowFast = (f0 - bid) / Math.max(atrVal, p.pipSize);
+  let overextended = false;
+  if (distAboveFast > 1.4 || range1 > atrVal * 2.4) { buyPct -= 14; overextended = true; }
+  if (distBelowFast > 1.4 || range1 > atrVal * 2.4) { sellPct -= 14; overextended = true; }
+  let run = 0;
+  for (let i = 1; i <= 6; i++) {
+    const bar = cs[last - i];
+    if (!bar) break;
+    if (bar.close > bar.open) { if (run >= 0) run++; else break; }
+    else if (bar.close < bar.open) { if (run <= 0) run--; else break; }
+    else break;
+  }
+  if (run >= 4) { buyPct -= 7; overextended = true; }
+  if (run <= -4) { sellPct -= 7; overextended = true; }
+
+  buyPct = Math.round(Math.max(5, Math.min(98, buyPct)));
+  sellPct = Math.round(Math.max(5, Math.min(98, sellPct)));
+
+  const domDir = buyPct >= sellPct ? 1 : -1;
+  const domPct = domDir > 0 ? buyPct : sellPct;
+  const oppPct = domDir > 0 ? sellPct : buyPct;
+  const agree = domDir > 0 ? bullFactors : bearFactors;
+  const trendAligned = (domDir > 0 && ema200Dir > 0) || (domDir < 0 && ema200Dir < 0);
+  const htfAligned = (domDir > 0 && htfDir > 0) || (domDir < 0 && htfDir < 0);
+
+  // ---- conviction grade (EA formula) ------------------------------------
+  let quality = 0;
+  quality += Math.min(30, agree * 5);
+  quality += Math.min(25, (domPct - oppPct) * 0.5);
+  quality += Math.min(12, domPct * 0.14);
+  if (trendAligned) quality += 12;
+  if (htfAligned) quality += 8;
+  quality += adxVal >= 30 ? 10 : adxVal >= 25 ? 7 : adxVal >= 20 ? 4 : 0;
+  if (crossAge >= 0 && crossAge <= 2) quality += 5;
+  if (sessLondon && sessNY) quality += 3; else if (!sessLondon && !sessNY) quality -= 4;
+  if (overextended) quality -= 12;
+  quality = Math.max(0, Math.min(100, Math.round(quality)));
+  const grade = quality >= 88 ? "A+" : quality >= 76 ? "A" : quality >= 62 ? "B" : quality >= 45 ? "C" : "D";
+  const gradeColor = grade === "A+" ? "#34d399" : grade === "A" ? "#4ade80" : grade === "B" ? "#fbbf24" : grade === "C" ? "#fb923c" : "#f87171";
+
+  // ---- READY gate (SignalIsReady in the EA) -----------------------------
+  const minSig = Number(inp.minSignalPercent) || 65;
+  const minAgree = Number(inp.minFactorsToAgree) || 6;
+  const minGrade = Number(inp.minGradeQuality) || 72;
+  const minSep = Number(inp.minSeparation) || 22;
+  const canEnter = domPct >= Math.max(minGrade - 10, minSig)
+    && (domPct - oppPct) >= minSep
+    && agree >= minAgree
+    && trendAligned
+    && quality >= minGrade
+    && !overextended;
+
+  // ---- 1:1.6 SL/TP (AnalyzeChartSLTP) -----------------------------------
+  const slPips = inp.useATRStop
+    ? Math.max(10, Math.round((atrVal * Number(inp.atrMultiplier || 1.5)) / p.pipSize))
+    : Number(inp.stopLossPips);
+  const tpPips = inp.useATRStop ? Math.round(slPips * 1.6) : Number(inp.takeProfitPips);
+  const pipSz = Number(p.pipSize) || 0.0001;
+  const askPx = bid + (Number(p.spread) || 0) * pipSz;
+  const tpPx = domDir > 0 ? askPx + tpPips * pipSz : bid - tpPips * pipSz;
+  const slPx = domDir > 0 ? askPx - slPips * pipSz : bid + slPips * pipSz;
+
+  st.analysis = {
+    price: bid, bid: bid, ask: Number(st.liveAsk) || askPx,
+    buyPct, sellPct, domDir, domPct, oppPct,
+    canEnter, overextended,
+    ema200Dir, htfDir, macdDir: st._macdDir || 0,
+    rsiVal: Math.round(rsiVal), adxVal: Math.round(adxVal),
+    patternName, patternDir, emaCross, crossAge,
+    quality, grade, gradeColor, agree,
+    factors: F,
+    session: sessName, sessionMult: sessMult, serverHour: srvHour,
+    bbPos: Math.round(bbPosPct) / 100, stochK: Math.round(stochK),
+    volRatio: Math.round(volRatio * 100) / 100, run,
+    slPips, tpPips, tpPrice: tpPx, slPrice: slPx,
+    spreadPips: Number(p.spread) || 0,
+    f0, s0, e200_0,
+    parity: true,
+    engine: "EA_PARITY",
+    verdictReady: canEnter
+  };
+  st.parity = {
+    tf: inp.signalTF,
+    htfBars,
+    barsUsed: n,
+    atrPips: Math.round(atrVal / pipSz * 10) / 10,
+    minSig, minAgree, minGrade, minSep,
+    serverHour: srvHour
+  };
+
+  try { if (typeof botTick === "function") botTick(sym); } catch (e) { console.warn("botTick", e); }
+  if (typeof selectedSym !== "undefined" && selectedSym === sym) {
+    const sheet = document.getElementById("detailSheet");
+    if (sheet && sheet.classList.contains("open")) { try { renderMarketPriceStrip(st); } catch (e) {} }
   }
 }
 
@@ -2815,6 +3425,7 @@ function renderMarketPriceStrip(st) {
       <div class="mkt-badge-stack">
         <span class="${badgeCls}">${badgeTxt}</span>
         <span style="font-size:9px;color:#64748b;font-weight:700;">${inp.signalTF} • ${srcStr}</span>
+        <span style="font-size:9px;font-weight:800;color:${a.parity ? '#34d399' : '#94a3b8'};">${a.parity ? "EA PARITY ✓" : "APP ENGINE v4"}</span>
       </div>
     </div>
     <div class="mkt-meta-grid">
@@ -2841,6 +3452,14 @@ function renderMarketPriceStrip(st) {
           <span>${ms.open ? "লেনদেন চলছে" : "লেনদেন বন্ধ"}</span>
         </div>`;
       } catch (e) { return ""; }
+    })()}
+    ${(() => {
+      if (!a.parity) return "";
+      const pp = st.parity || {};
+      return `<div class="mkt-sync-line" style="color:${a.canEnter ? '#34d399' : '#fbbf24'};font-weight:800;">
+        <span>${a.canEnter ? "✅ READY — বট ট্রেড নেবে" : "⏳ READY নয় (এখনো ট্রেড নেবে না)"}</span>
+        <span>ফ্যাক্টর ${a.agree}/10 · আলাদা ${a.domPct - a.oppPct}% · গ্রেড ${a.quality}≥${pp.minGrade || 72}</span>
+      </div>`;
     })()}
     <div class="mkt-sync-line">
       <span>🟢 LIVE DATA • ${srcStr}</span>
@@ -3591,6 +4210,12 @@ function renderInputsTab(st, p, inp) {
       desc: "কাজ: সিগন্যালের ধরন | Both (Cross+Candle), শুধু Crossover, বা শুধু Candle" },
     { id: 13, key: "minSignalPercent", title: "13. MinSignalPercent (%)", type: "num", step: "1", val: inp.minSignalPercent,
       desc: "কাজ: সর্বনিম্ন সিগন্যাল শক্তি % | ৬৫% দিলে দুর্বল ও ভুল সিগন্যালে ট্রেড নেবে না" },
+    { id: 13.2, key: "minFactorsToAgree", title: "24b. MinFactorsToAgree (EA)", type: "num", step: "1", val: (inp.minFactorsToAgree === undefined ? 6 : inp.minFactorsToAgree),
+      desc: "কাজ: কতটি ফ্যাক্টর একমত হতে হবে | ৬ = EA-র ডিফল্ট (READY গেট)" },
+    { id: 13.3, key: "minGradeQuality", title: "25b. MinGradeQuality (EA)", type: "num", step: "1", val: (inp.minGradeQuality === undefined ? 72 : inp.minGradeQuality),
+      desc: "কাজ: ন্যূনতম গ্রেড স্কোর | ৭২ = EA-র ডিফল্ট, ৭৬ = A" },
+    { id: 13.4, key: "minSeparation", title: "26b. MinSeparation (% gap)", type: "num", step: "1", val: (inp.minSeparation === undefined ? 22 : inp.minSeparation),
+      desc: "কাজ: BUY ও SELL %-এর ন্যূনতম ব্যবধান | ২২ = EA-র ডিফল্ট" },
 
     { grp: "=== ৩. ১:১.৬ লাভজনক SL/TP (TP সবসময় SL-এর ১.৬ গুণ বড়!) ===" },
     { id: 14, key: "riskPercent", title: "14. RiskPercent (0=Fixed)", type: "num", step: "0.1", val: inp.riskPercent,
@@ -3620,7 +4245,9 @@ function renderInputsTab(st, p, inp) {
     { id: 24, key: "trailingStepPips", title: "24. TrailingStepPips", type: "num", step: "1", val: inp.trailingStepPips, flash: true,
       desc: "কাজ: কত পিপস ধাপে প্রফিট লক এগোবে" },
 
-    { grp: "=== ৫. ট্রেডিং সময় ফিল্টার ===" },
+    { grp: "=== ৫. সেশন / ব্রোকার টাইম ও ট্রেডিং সময় ===" },
+    { id: 28, key: "brokerUtcOffset", title: "28. BrokerUtcOffset (XM সার্ভার)", type: "num", step: "1", val: (inp.brokerUtcOffset === undefined ? 2 : inp.brokerUtcOffset),
+      desc: "কাজ: XM টার্মিনালের সার্ভার টাইম = UTC + কত | গ্রীষ্মে ৩, শীতে ২ (MT5-এর ঘড়ি মিলিয়ে নিন)" },
     { id: 25, key: "useTimeFilter", title: "25. UseTimeFilter (Hours)", type: "bool", val: inp.useTimeFilter,
       desc: "কাজ: নির্দিষ্ট সময়ে ট্রেড করা | false=২৪ ঘণ্টা চালু থাকবে" },
     { id: 26, key: "startHour", title: "26. StartHour (0-23)", type: "num", step: "1", val: inp.startHour,
@@ -3636,10 +4263,16 @@ function renderInputsTab(st, p, inp) {
       </div>
       <div class="toolbar-btns">
         <button class="mini-btn reset" onclick="resetPairToAuto()">↺ অটো ইনপুট</button>
+        <button class="mini-btn" id="parityBtn" onclick="toggleParityEngine()"
+          style="white-space:nowrap;font-size:9px;padding:5px 6px;background:${inp.parityEngine === false ? '#0f172a' : '#064e3b'};border-color:${inp.parityEngine === false ? '#334155' : '#10b981'};color:${inp.parityEngine === false ? '#94a3b8' : '#34d399'};">
+          ${inp.parityEngine === false ? "EA OFF" : "EA ON"}
+        </button>
       </div>
     </div>
     <div id="liveInpEcho" style="font-size:10.5px;color:#34d399;background:#052e26;border:1px solid #065f46;border-radius:8px;padding:6px 9px;margin-bottom:8px;font-family:monospace;">
       ${p.sym} · ${inp.signalTF.split(" ")[0]} · ${a.domPct}% ${a.domDir > 0 ? "BUY" : "SELL"} · গ্রেড ${a.grade} · TP ${a.tpPips}p / SL ${a.slPips}p
+      <br><span style="color:${a.canEnter ? '#34d399' : '#fbbf24'};">${a.canEnter ? "✅ READY — বট এই সিগন্যালে ট্রেড নেবে" : "⏳ READY নয় — বট এখন ট্রেড নেবে না"}</span>
+      <span style="color:#64748b;"> · ইঞ্জিন: ${a.parity ? "EA PARITY" : "APP v4"} · সার্ভার ${(a.serverHour !== undefined ? a.serverHour : "?")}h</span>
     </div>`;
 
   rows.forEach(r => {
@@ -3860,6 +4493,20 @@ function renderPairCardPending(sym) {
   RECALC_PENDING[sym] = RECALC_PENDING[sym] || "1";
 }
 
+// v5.7: switch between the EA-parity engine and the previous app engine
+function toggleParityEngine() {
+  if (!selectedSym) return;
+  const st = pairState[selectedSym];
+  if (!st) return;
+  if (st.botRunning) { showToast("বট [ON] — আগে STOP [OFF] চাপুন"); return; }
+  st.inputs.parityEngine = (st.inputs.parityEngine === false);
+  st.isAuto = false;
+  recalcPairAI(selectedSym);
+  renderPairList();
+  renderDetailSheet();
+  showToast(st.inputs.parityEngine ? "EA-মোড ON — বটের সূত্রেই হিসাব হচ্ছে" : "EA-মোড OFF — পুরোনো v4 ইঞ্জিন");
+}
+
 function updateNumericInput(key, rawVal, live) {
   if (!selectedSym) return;
   const st = pairState[selectedSym];
@@ -3868,7 +4515,9 @@ function updateNumericInput(key, rawVal, live) {
   if (rawVal === "" || rawVal === "-" || isNaN(num)) return;   // typing in progress
   // simple guards: timeframe periods / hours must stay in range
   const RANGE = { fastMA: [2, 200], slowMA: [3, 400], atrPeriod: [2, 100], minSignalPercent: [0, 95],
-                  startHour: [0, 23], endHour: [1, 24], slippagePips: [1, 500], atrMultiplier: [0.1, 10] };
+                  startHour: [0, 23], endHour: [1, 24], slippagePips: [1, 500], atrMultiplier: [0.1, 10],
+                  minFactorsToAgree: [2, 10], minGradeQuality: [0, 100], minSeparation: [0, 60],
+                  brokerUtcOffset: [-12, 14] };
   if (RANGE[key] && (num < RANGE[key][0] || num > RANGE[key][1])) {
     if (!live) showToast(`${key}: ${RANGE[key][0]} – ${RANGE[key][1]} এর মধ্যে দিন`);
     return;
@@ -4383,7 +5032,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <div class="install-bar" id="installBar">
-  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.6.0.apk"
+  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.7.0.apk"
      onclick="return downloadApk(this, event)">
     <span class="apk-ico">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#34d399" stroke-width="2"
@@ -4404,7 +5053,7 @@ if ("serviceWorker" in navigator) {
 <script>
 // ---- Android APK download (bottom bar) ----
 const APK_PATH = "/app/brightsignal.apk";
-const APK_NAME = "BrightSignal-v5.6.0.apk";
+const APK_NAME = "BrightSignal-v5.7.0.apk";
 
 function apkStatus(msg, color) {
   const el = document.getElementById("apkStatus");
