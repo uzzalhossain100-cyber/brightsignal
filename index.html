@@ -917,7 +917,9 @@
     transform: translateX(-50%);
     width: 100%;
     max-width: 480px;
-    height: 100vh;
+    height: 100vh;          /* fallback for old WebViews */
+    height: 100dvh;         /* real visible height incl. mobile browser bars */
+    max-height: 100dvh;
     background: var(--bg-main);
     z-index: 50;
     display: none;
@@ -1061,6 +1063,10 @@
     gap: 8px;
     padding: 6px 12px;
     border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    background: var(--bg-main);
   }
 
   .sheet-tab {
@@ -1081,10 +1087,45 @@
     border-color: #3b82f6;
   }
 
-  .sheet-body {
-    flex: 1;
+  .sheet-scroll {
+    flex: 1 1 auto;
+    min-height: 0;              /* critical: lets the flex child actually scroll */
     overflow-y: auto;
-    padding: 10px 12px 90px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  .sheet-body {
+    /* v5.6: the body no longer scrolls on its own — #sheetScroll does,
+       so the inputs page can never end up below the visible area */
+    overflow: visible;
+    padding: 10px 12px 110px;
+    min-height: 62vh;   /* always enough room to scroll a short page into view */
+    scroll-margin-top: 54px;  /* sticky tab bar height */
+  }
+
+  /* INPUTS tab: collapse the tall 8-line bot box so the form starts at the top,
+     but never lose it — a one-tap strip re-opens it */
+  .detail-sheet.inputs-mode .live-status-box { display: none; }
+  .detail-sheet.inputs-mode.show-status .live-status-box { display: block; }
+  .status-toggle { display: none; }
+  .detail-sheet.inputs-mode .status-toggle {
+    display: block;
+    margin: 0 12px 8px;
+    padding: 7px 10px;
+    background: #0b1120;
+    border: 1px dashed #334155;
+    border-radius: 9px;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+    cursor: pointer;
+  }
+  .detail-sheet.inputs-mode.show-status .status-toggle {
+    border-style: solid;
+    border-color: #10b981;
+    color: #34d399;
   }
 
   /* Action Toolbar inside Inputs Tab */
@@ -1426,6 +1467,9 @@
     <button class="mini-btn" onclick="downloadMT5Preset()">.SET ফাইল</button>
   </div>
 
+  <!-- SINGLE SCROLL AREA: price strip + power bar + status + tab pages -->
+  <div class="sheet-scroll" id="sheetScroll">
+
   <!-- LIVE MARKET PRICE STRIP (top of the pair Input / AI page) -->
   <div class="mkt-price-strip" id="mktPriceStrip"></div>
 
@@ -1440,6 +1484,7 @@
 
   <!-- Live 8-Line Bot Status Box -->
   <div class="live-status-box" id="detailStatusBox"></div>
+  <div class="status-toggle" id="statusToggle" onclick="toggleDetailStatus()">📋 ৮-লাইন বট স্ট্যাটাস দেখুন ▾</div>
 
   <!-- Sub-Tabs: Inputs vs AI Analysis -->
   <div class="sheet-tabs">
@@ -1449,6 +1494,7 @@
 
   <!-- Scrollable Sheet Body -->
   <div class="sheet-body" id="sheetBodyContent"></div>
+  </div><!-- /sheetScroll -->
 </div>
 
 <!-- POPUP DROPDOWN MODAL (No accidental 1-click change!) -->
@@ -2477,8 +2523,14 @@ function renderPairList() {
     return true;
   });
 
-  // ---- Sorting: strongest signal always first ----
+  // ---- Sorting: first OPEN markets, then CLOSED ones; strongest signal first inside each group ----
+  const isOpenMarket = (p) => {
+    try { return marketStatus(p).open ? 1 : 0; } catch (e) { return 1; }
+  };
   filtered.sort((x, y) => {
+    const openDiff = isOpenMarket(y) - isOpenMarket(x);     // 1 = trading, 0 = closed
+    if (openDiff !== 0) return openDiff;
+
     const ax = pairState[x.sym].analysis, ay = pairState[y.sym].analysis;
     const ix = pairState[x.sym].inputs, iy = pairState[y.sym].inputs;
     switch (sortMode) {
@@ -2490,6 +2542,16 @@ function renderPairList() {
       default:      return signalStrengthScore(ay, iy) - signalStrengthScore(ax, ix) || ay.domPct - ax.domPct;
     }
   });
+
+  // a small divider between the trading pairs and the closed ones
+  const firstClosedSym = (() => {
+    const f = filtered.find(pp => !isOpenMarket(pp));
+    return f ? f.sym : null;
+  })();
+  const closedDivider = `<div class="closed-divider" style="display:flex;align-items:center;gap:8px;margin:12px 2px 8px;">
+      <span style="font-size:10.5px;font-weight:900;color:#94a3b8;background:#0f172a;border:1px solid #334155;border-radius:7px;padding:4px 9px;">⏸ লেনদেন বন্ধ পেয়ারগুলো নিচে</span>
+      <span style="flex:1;height:1px;background:#1e293b;"></span>
+    </div>`;
 
   // ---- Banner for the currently opened strong list ----
   let bannerHTML = "";
@@ -2549,6 +2611,7 @@ function renderPairList() {
   container.innerHTML = bannerHTML + pendingCards + filtered.map((p, idx) => {
     const st = pairState[p.sym];
     const a = st.analysis;
+    const dividerHTML = (p.sym === firstClosedSym ? closedDivider : "");
     const inp = st.inputs;
     const isBuyDom = a.buyPct >= a.sellPct;
     const cardClass = a.canEnter
@@ -2557,7 +2620,7 @@ function renderPairList() {
 
     // Market closed (weekend / holiday gap): neutral card instead of fake BUY/SELL %
     if (a.marketClosed === true) {
-      return `
+      return `${dividerHTML}
         <div class="pair-card wait-card" onclick="openPairDetail('${p.sym}')">
           <div class="card-row-1">
             <div class="sym-group">
@@ -2615,7 +2678,7 @@ function renderPairList() {
     const askTxt = askNow.toFixed(p.digits);
     const tfShort = (inp.signalTF || "M15").split(' ')[0];
 
-    return `
+    return `${dividerHTML}
       <div class="pair-card ${cardClass}" onclick="openPairDetail('${p.sym}')">
         <div class="card-row-1">
           <div class="sym-group">
@@ -2791,8 +2854,40 @@ function renderMarketPriceStrip(st) {
 // ============================================================================
 function openPairDetail(sym) {
   selectedSym = sym;
-  document.getElementById("detailSheet").classList.add("open");
+  const sheet = document.getElementById("detailSheet");
+  sheet.classList.add("open");
+  sheet.classList.toggle("inputs-mode", activeSheetTab === "INPUTS");
   renderDetailSheet();
+  // v5.6: always start at the top of the page that is about to be shown
+  requestAnimationFrame(() => { try { activeSheetTab === "AI" ? scrollSheetToTab() : scrollSheetTop(); } catch (e) {} });
+}
+
+function toggleDetailStatus() {
+  const sh = document.getElementById("detailSheet");
+  if (!sh) return;
+  sh.classList.toggle("show-status");
+  const on = sh.classList.contains("show-status");
+  const t = document.getElementById("statusToggle");
+  if (t) t.textContent = on ? "📋 ৮-লাইন বট স্ট্যাটাস লুকান ▴" : "📋 ৮-লাইন বট স্ট্যাটাস দেখুন ▾";
+}
+
+// INPUTS page: keep the TP/SL money strip at the very top (never scrolled away)
+function scrollSheetTop() {
+  const sc = document.getElementById("sheetScroll");
+  if (sc) sc.scrollTop = 0;
+}
+
+// Scrolls the single sheet scroll-area so the active tab page starts right
+// under the sticky tab bar (header / price strip stay reachable by scrolling up).
+function scrollSheetToTab() {
+  const sc = document.getElementById("sheetScroll");
+  const body = document.getElementById("sheetBodyContent");
+  if (!body) { if (sc) sc.scrollTop = 0; return; }
+  try {
+    body.scrollIntoView({ block: "start", inline: "nearest", behavior: "auto" });
+  } catch (e) {
+    if (sc) sc.scrollTop = Math.max(0, body.offsetTop - 54);
+  }
 }
 
 function closePairDetail() {
@@ -2803,9 +2898,30 @@ function closePairDetail() {
 
 function switchSheetTab(tab) {
   activeSheetTab = tab;
-  document.getElementById("tabBtnInputs").classList.toggle("active", tab === "INPUTS");
-  document.getElementById("tabBtnAI").classList.toggle("active", tab === "AI");
-  renderDetailSheet();
+  const bi = document.getElementById("tabBtnInputs"), ba = document.getElementById("tabBtnAI");
+  if (bi) bi.classList.toggle("active", tab === "INPUTS");
+  if (ba) ba.classList.toggle("active", tab === "AI");
+  const sheetEl = document.getElementById("detailSheet");
+  if (sheetEl) sheetEl.classList.toggle("inputs-mode", tab === "INPUTS");
+  // v5.6: bring the newly selected page into view immediately
+  const bodyEl = document.getElementById("sheetBodyContent");
+  if (bodyEl) bodyEl.scrollTop = 0;
+  const applyScroll = () => {
+    try { if (tab === "AI") scrollSheetToTab(); else scrollSheetTop(); } catch (e) {}
+  };
+  requestAnimationFrame(applyScroll);
+  // the AI page (chart + 8 cards) is built a moment later -> repeat once
+  setTimeout(applyScroll, 320);
+  try { renderDetailSheet(); } catch (e) { console.warn("tab render", e); }
+  // if the pair has no analysis yet, still show the input form (it needs no candles)
+  const st = selectedSym ? pairState[selectedSym] : null;
+  if (st && !st.analysis && tab === "INPUTS") {
+    try { renderInputsTab(st, st.meta, st.inputs); } catch (e) {}
+  }
+  if (bodyEl && (!bodyEl.innerText || bodyEl.innerText.trim().length < 20)) {
+    bodyEl.innerHTML = `<div style="padding:20px;color:#fbbf24;font-size:12px;">
+      ⏳ ডেটা লোড হচ্ছে… ইনপুট পেজ প্রস্তুত হচ্ছে (৫ সেকেন্ড পর আবার চাপুন)</div>`;
+  }
 }
 
 
@@ -3314,6 +3430,8 @@ function syncBotPanel() {
 
 function renderDetailSheet() {
   if (!selectedSym) return;
+  const sheetEl0 = document.getElementById("detailSheet");
+  if (sheetEl0) sheetEl0.classList.toggle("inputs-mode", activeSheetTab === "INPUTS");
   const st = pairState[selectedSym];
   const p = st.meta;
   const inp = st.inputs;
@@ -3328,9 +3446,15 @@ function renderDetailSheet() {
       </div>`;
     }
     const body0 = document.getElementById("sheetBodyContent");
-    if (body0) body0.innerHTML = `<div style="padding:22px 14px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.8;">
-      এই পেয়ারের ক্যান্ডেল ডেটা এখনো আসেনি।<br>ইন্টারনেট কানেকশন থাকলে ৫–১০ সেকেন্ডেই চলে আসবে।
-    </div>`;
+    if (body0 && activeSheetTab === "INPUTS") {
+      // the inputs page never needs candles -> build it even while data is loading
+      try { renderInputsTab(st, p, inp); } catch (e) {}
+    } else if (body0) {
+      body0.innerHTML = `<div style="padding:22px 14px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.8;">
+        এই পেয়ারের ক্যান্ডেল ডেটা এখনো আসেনি।<br>ইন্টারনেট কানেকশন থাকলে ৫–১০ সেকেন্ডেই চলে আসবে।<br>
+        <span style="color:#34d399">ইনপুট পেজ এখনই খোলা যাবে ⚙️</span>
+      </div>`;
+    }
     return;
   }
 
@@ -3427,8 +3551,10 @@ function renderDetailSheet() {
 }
 
 function renderInputsTab(st, p, inp) {
-  const locked = st.botRunning;
-  const a = st.analysis || { domPct: 0, domDir: 1, grade: "-", tpPips: 0, slPips: 0 };
+  const locked = !!st.botRunning;
+  inp = inp || st.inputs || {};
+  const a = st.analysis || { domPct: 0, domDir: 1, grade: "—", tpPips: 0, slPips: 0, quality: 0, agree: 0 };
+  (inp.signalTF = inp.signalTF || "15 Minutes (M15)");
   const body = document.getElementById("sheetBodyContent");
 
   const rows = [
@@ -4257,7 +4383,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <div class="install-bar" id="installBar">
-  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.5.0.apk"
+  <a class="apk-btn" id="apkBtn" href="/app/brightsignal.apk" download="BrightSignal-v5.6.0.apk"
      onclick="return downloadApk(this, event)">
     <span class="apk-ico">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#34d399" stroke-width="2"
@@ -4278,7 +4404,7 @@ if ("serviceWorker" in navigator) {
 <script>
 // ---- Android APK download (bottom bar) ----
 const APK_PATH = "/app/brightsignal.apk";
-const APK_NAME = "BrightSignal-v5.5.0.apk";
+const APK_NAME = "BrightSignal-v5.6.0.apk";
 
 function apkStatus(msg, color) {
   const el = document.getElementById("apkStatus");
